@@ -2,7 +2,8 @@
 
 from math import isfinite
 
-from .model import AssetFacts, Finding, Limits, Severity, Verdict
+from ._results import undetermined, violation
+from .model import AssetFacts, Limits, Verdict
 
 
 def check_size(facts: AssetFacts, limits: Limits) -> Verdict:
@@ -10,7 +11,7 @@ def check_size(facts: AssetFacts, limits: Limits) -> Verdict:
     if limits.min_size_cm is None and limits.max_size_cm is None:
         return Verdict()
     if facts.size_cm is None or any(not isfinite(edge) or edge < 0 for edge in facts.size_cm):
-        return Verdict(undetermined=("UIV-S001",))
+        return undetermined("UIV-S001")
     longest = max(facts.size_cm)
     violated = None
     if limits.min_size_cm is not None and longest < limits.min_size_cm:
@@ -19,17 +20,7 @@ def check_size(facts: AssetFacts, limits: Limits) -> Verdict:
         violated = limits.max_size_cm
     if violated is None:
         return Verdict()
-    return Verdict(
-        (
-            Finding(
-                rule_id="UIV-S001",
-                severity=Severity.ERROR,
-                path=facts.path,
-                measured=longest,
-                limit=violated,
-            ),
-        )
-    )
+    return violation(facts, "UIV-S001", longest, violated)
 
 
 def check_triangles(facts: AssetFacts, limits: Limits) -> Verdict:
@@ -43,15 +34,5 @@ def check_triangles(facts: AssetFacts, limits: Limits) -> Verdict:
     elif facts.polygons is not None and facts.polygons > limits.max_triangles:
         measured = facts.polygons
     else:
-        return Verdict(undetermined=("UIV-P001",))
-    return Verdict(
-        (
-            Finding(
-                rule_id="UIV-P001",
-                severity=Severity.ERROR,
-                path=facts.path,
-                measured=measured,
-                limit=limits.max_triangles,
-            ),
-        )
-    )
+        return undetermined("UIV-P001")
+    return violation(facts, "UIV-P001", measured, limits.max_triangles)
