@@ -205,7 +205,8 @@ approver = "TA lead"
 expires = 2027-03-31
 ```
 
-Reload configuration per import. Apply type defaults, then overrides in order; later values win. Paths are project-relative with `/`; `*` stays within a level, `**` spans levels. Either ruleset exclusion or tool exclusion skips checks. Exceptions match both path and rule.
+Reload configuration per import. Apply type defaults, then overrides in order; later values win. Paths are project-relative with `/`; `*` stays within a level, `**` spans levels. `?` matches one character. Patterns start at the project root, cover the whole path, and are case-sensitive.
+Overrides merge key by key. A minimum above the maximum that appears only after merging is reported at the override that caused it. Either ruleset exclusion or tool exclusion skips checks. Exceptions match both path and rule.
 Missing reason/approver or an expired exception must not suppress a finding (RULE-006).
 Keep UIV exceptions here: `pipeline-exceptions.toml` accepts only PI IDs.
 Reject unknown keys, wrong types, negative numbers, and inverted ranges with file/key locations.
