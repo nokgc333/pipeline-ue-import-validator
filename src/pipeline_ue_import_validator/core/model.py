@@ -36,7 +36,8 @@ class AssetFacts:
     centimeters; callers leave size_cm None when units are uncertain. Triangle
     and source polygon counts describe LOD0. LOD counts include LOD0; simple
     collisions count shapes. Complex-as-simple describes the active collision
-    policy. Material slots count each repeated material separately.
+    policy. Material slots count each repeated material separately. size_px holds
+    width and height in pixels, or None when unknown.
     """
 
     kind: AssetKind
@@ -51,13 +52,15 @@ class AssetFacts:
     simple_collisions: int | None = None
     complex_as_simple: bool | None = None
     material_slots: int | None = None
+    size_px: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Limits:
     """Hold resolved limits; None means unconfigured.
 
-    Validation of configured values belongs to the later configuration layer.
+    max_texture_size limits the longest edge in pixels. Validation of configured
+    values belongs to the later configuration layer.
     """
 
     min_size_cm: float | None = None
@@ -68,6 +71,8 @@ class Limits:
     require_collision: bool = False
     allow_complex_as_simple: bool = False
     max_material_slots: int | None = None
+    max_texture_size: int | None = None
+    require_power_of_two: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
