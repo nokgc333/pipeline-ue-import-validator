@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from string import ascii_letters, digits
 
-from .model import AssetFacts, Finding, Severity
+from .model import AssetFacts, Finding, Severity, Verdict
 
 _ALLOWED = frozenset(ascii_letters + digits + "_")
 
@@ -14,12 +14,10 @@ def propose_name(prefix: str, base: str) -> str | None:
     return name if base and all(char in _ALLOWED for char in name) else None
 
 
-def check_name(
-    facts: AssetFacts, prefixes: Mapping[str, str], base: str | None = None
-) -> tuple[Finding, ...]:
-    """Return naming findings; ``base`` is the asset token parsed from the source file name."""
+def check_name(facts: AssetFacts, prefixes: Mapping[str, str], base: str | None = None) -> Verdict:
+    """Return a naming verdict; ``base`` is the asset token parsed from the source file name."""
     if facts.kind not in prefixes:
-        return ()
+        return Verdict()
     prefix = prefixes[facts.kind]
     findings = []
     missing = not facts.name.startswith(prefix)
@@ -48,4 +46,4 @@ def check_name(
                 limit="A-Z a-z 0-9 _",
             )
         )
-    return tuple(findings)
+    return Verdict(tuple(findings))

@@ -30,13 +30,33 @@ class Outcome(StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AssetFacts:
-    """Describe one asset; ``path`` is project-relative with ``/`` separators."""
+    """Describe one asset; ``path`` is project-relative with ``/`` separators.
+
+    Measurements default to None for unknown, never zero. Bounding-box edges are
+    centimeters; callers leave size_cm None when units are uncertain. Triangle
+    and source polygon counts describe LOD0.
+    """
 
     kind: AssetKind
     stage: Stage
     name: str
     path: str
     source: str | None = None
+    size_cm: tuple[float, float, float] | None = None
+    triangles: int | None = None
+    polygons: int | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Limits:
+    """Hold resolved limits; None means unconfigured.
+
+    Validation of configured values belongs to the later configuration layer.
+    """
+
+    min_size_cm: float | None = None
+    max_size_cm: float | None = None
+    max_triangles: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

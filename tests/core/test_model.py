@@ -59,7 +59,16 @@ def test_dataclass_contracts() -> None:
         rule_id="UIV-N001", severity=Severity.ERROR, path=facts.path, measured="A", limit="T_"
     )
     assert facts.source is None and finding.suggestion is None
-    assert [field.name for field in fields(facts)] == ["kind", "stage", "name", "path", "source"]
+    assert [field.name for field in fields(facts)] == [
+        "kind",
+        "stage",
+        "name",
+        "path",
+        "source",
+        "size_cm",
+        "triangles",
+        "polygons",
+    ]
     for item in (facts, finding, Verdict()):
         assert not hasattr(item, "__dict__")
         field = fields(item)[0].name
