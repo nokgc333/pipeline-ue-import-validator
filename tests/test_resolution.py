@@ -156,7 +156,15 @@ def test_overrides(overrides: tuple[Override, ...], kind: AssetKind, expected: L
         ({"min_size_cm": 10}, [{"max_size_cm": 5}], 0, "max_size_cm"),
         ({"max_size_cm": 5}, [{"min_size_cm": 10}], 0, "min_size_cm"),
         ({}, [{"min_size_cm": 10}, {"max_size_cm": 5}], 1, "max_size_cm"),
-        ({}, [{"min_size_cm": 10}, {"max_size_cm": 5}, {"min_size_cm": 11}], 2, "min_size_cm"),
+        ({"min_size_cm": 5}, [{"max_size_cm": 0}], 0, "max_size_cm"),
+        ({}, [{"min_size_cm": 10}, {"max_size_cm": 5}, {"min_size_cm": 11}], 1, "max_size_cm"),
+        ({"min_size_cm": 10}, [{"max_size_cm": 5}, {"min_size_cm": 8}], 0, "max_size_cm"),
+        (
+            {"min_size_cm": 10},
+            [{"max_size_cm": 5}, {"max_size_cm": 20}, {"min_size_cm": 30}],
+            2,
+            "min_size_cm",
+        ),
         ({}, [{"min_size_cm": 10}, {"max_size_cm": 5}, {"min_lods": 2}], 1, "max_size_cm"),
     ],
 )

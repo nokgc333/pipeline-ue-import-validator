@@ -57,22 +57,24 @@ def resolve_limits(settings: Settings, kind: AssetKind, path: str) -> Limits:
     """Merge matching overrides key by key in file order over the limits for this kind.
 
     Raise SettingsError when only the merged result has a minimum size above the maximum.
-    The location names the last override that set either size, because it caused the conflict.
+    The location names the override that turned a valid pair into that conflict.
     """
     values: dict[str, Any] = dict(settings.limits.get(kind, {}))
-    location = ""
+    conflict = ""
     for index, override in enumerate(settings.overrides):
         changes = override.limits.get(kind)
         if not changes or not matches(override.path, path):
             continue
         values.update(changes)
-        for key in ("min_size_cm", "max_size_cm"):
-            if key in changes:
-                location = f"{BASE}.overrides[{index}].{kind}.{key}"
-    low, high = values.get("min_size_cm"), values.get("max_size_cm")
-    if low is not None and high is not None and low > high:
+        low, high = values.get("min_size_cm"), values.get("max_size_cm")
+        if low is None or high is None or low <= high:
+            conflict = ""
+        elif not conflict:
+            key = "min_size_cm" if "min_size_cm" in changes else "max_size_cm"
+            conflict = f"{BASE}.overrides[{index}].{kind}.{key}"
+    if conflict:
         reason = f"expected min_size_cm <= max_size_cm after merging overrides for {path}"
-        raise SettingsError(settings.source, location, reason)
+        raise SettingsError(settings.source, conflict, reason)
     return Limits(**values)
 
 
