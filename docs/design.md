@@ -1,0 +1,268 @@
+# Design
+
+## Purpose and scope
+
+`pipeline-ue-import-validator` checks assets at import and editor submission.
+It must explain violations with the measured value, limit, and remedy.
+Pre-creation errors must prevent creation; post-creation errors must reject submission.
+This document describes required behavior, not completed implementation.
+
+Scope includes static meshes, skeletal meshes, textures, and naming of accompanying materials.
+The deliverables are a Python package, CLI, and content-only Unreal Editor plugin.
+
+### Non-goals
+
+- Project-wide audits, aggregate resource limits, broken references, or unused assets.
+- Content repair, mesh reduction, LOD generation, or texture resizing.
+- Renaming, moving, deleting, or automatically overwriting existing assets.
+- External scene inspection, visual quality assessment, or a custom UI.
+- Animation, audio, Blueprint, level imports, runtime imports, or C++ plugins.
+- Servers, databases, and network communication.
+
+## Verification status
+
+Nothing has been verified in Unreal Engine 5.4 or later. The target is UE 5.4+ in the editor; compatibility must name only verified versions.
+UE 5.1 source and documentation were read; this is not target-engine execution evidence.
+
+- UE 5.1 source exposes Python pre-creation hooks and skips disabled factory nodes.
+- Documentation labeled 5.8 describes hooks and mesh facts; names differ from 5.1.
+- UE 5.1 source runs on-save validation **after the save**. It does not block saves.
+  The tool therefore reports on save and rejects editor submission instead of blocking saves.
+- UE 5.1 source invokes pre-submit validation; actual submission rejection remains unverified.
+- Documentation labeled 5.9 lists Python 3.11.8; the target engine's Python is unverified.
+- Pre-creation measurement units, default FBX routing, and name assignment remain unverified.
+
+The requirements record a successful configuration example read and `doctor` check
+with `pipeline-init` 1.0.1. This does not establish Unreal integration compatibility.
+
+## Context
+
+Technical artists manage limits and approved exceptions in project configuration.
+Artists receive feedback through standard editor notifications and the message log.
+Rules share the existing `pipeline-init` configuration rather than a separate rule file.
+Python 3.11+ is required; the only runtime dependency is `pipeline-init>=1.0.1,<2`.
+Core and CLI targets are Windows 11, macOS 14+, and Ubuntu 22.04+. Python Editor Script Plugin, Interchange, and Data Validation must be enabled.
+
+## Architecture
+
+A single package separates core, configuration, reporting, CLI, and UE adapter layers.
+
+```mermaid
+flowchart TD
+  UE[Unreal Editor] --> ADP[UE adapter]
+  CLI[CLI] --> CFG[Configuration]
+  CLI --> CORE[Core]
+  CLI --> REP[Reporting]
+  ADP --> CFG
+  ADP --> CORE
+  ADP --> REP
+  CFG --> READER[pipeline-init public reader]
+  READER --> TOML[pipeline.toml]
+  CFG --> JSON[Config/pipeline-init-unreal.json]
+  REP --> OUT[Report JSON]
+```
+
+Layer rules must be enforced by tests. Only the UE adapter may import `unreal`; engine-version differences belong in one file.
+The core must use only the standard library and know no UE objects, files, or `pipeline_init`.
+`AssetFacts` carries type, paths, stage, and measurements; unavailable values are `None`.
+`Limits` contains resolved limits; `Finding` carries rule, severity, path, and message data.
+`Verdict` contains findings and `pass`, `block`, or `undetermined`.
+The adapter must remain thin and hold no state across imports.
+Python callbacks are assumed to run on the game thread; this needs real-engine confirmation.
+
+## Import flow
+
+```mermaid
+sequenceDiagram
+  participant U as Artist
+  participant I as Interchange
+  participant A as UE adapter
+  participant C as Core
+  U->>I: Import source files
+  I->>A: Pre-creation stage, last pipeline
+  A->>A: Reload config, assign new names, collect facts
+  A->>C: Facts and resolved limits
+  C-->>A: Verdict
+  alt Error
+    A->>I: Disable every factory node for this source
+    A-->>U: Reason and remedy
+  else Pass or undetermined
+    I->>I: Create assets
+    I->>A: Post-import notification
+    A->>C: Remeasured facts and limits
+    C-->>A: Verdict
+    A-->>U: Report errors; retain assets
+  end
+```
+
+Pre-creation checks use available factory-node or source-header facts.
+Post-creation checks measure the created asset and resolve deferred checks. Data Validation must repeat the same checks using current measurements.
+
+## Rules
+
+Severity is configurable per rule: `error` blocks; `warning` only reports.
+The table lists defaults. Decisions require enabled rules and available facts. Equality with a limit passes; findings must sort by rule ID, then path.
+
+| ID | Default | Condition | Pre-creation decision | Post-creation decision |
+| --- | --- | --- | --- | --- |
+| UIV-N001 | error | Missing type prefix or empty remainder | Check proposed name | Check actual name |
+| UIV-N002 | error | Characters outside ASCII letters, digits, `_` | Check proposed name | Check actual name |
+| UIV-S001 | error | Longest bounding-box edge outside cm limits | Decide only with known units and bounds | Measure and compare |
+| UIV-P001 | error | LOD0 triangles exceed limit | Polygon count above limit proves violation; otherwise undetermined | Count triangles and compare |
+| UIV-L001 | error | Too few LODs, including LOD0 | May be undetermined | Count LODs; apply triangle trigger if configured |
+| UIV-C001 | error | Required collision missing | May be undetermined | Static meshes only; inspect collision policy |
+| UIV-T001 | error | Longest texture edge exceeds pixel limit | Read PNG/TGA header; defer other formats | Measure and compare |
+| UIV-T002 | warning | Either texture edge is not a power of two | Read PNG/TGA header; defer other formats | Check both edges when enabled |
+| UIV-M001 | error | Too many material slots | Decide if slots are available | Count slots, including repeated materials |
+| UIV-X001 | warning | Exception lacks reason or approver | Reject exception and report | Reject exception and report |
+| UIV-X002 | error | Measurements remain unavailable | Defer | Apply `on_unknown` |
+
+Collision requires at least one simple shape when `require_collision = true`. `allow_complex_as_simple` controls complex-as-simple collision; its default is false.
+FR-015 (Should): Nanite-enabled meshes always skip the LOD check, with or without a Nanite-specific limit.
+They use `nanite_max_triangles` when provided, otherwise the ordinary `max_triangles`.
+If the Nanite state is unknown, the LOD check is undetermined.
+
+## Key behaviors
+
+- **FR-008 / RULE-001:** run last in the pipeline stack. One error must disable all
+  factory nodes from that source file, including accompanying assets. Other files continue.
+  A rejected reimport must leave the existing asset unchanged.
+- **FR-009 / RULE-002:** post-import checks must neither delete nor change assets.
+  They also cover routes outside Interchange. Data Validation must remeasure, not cache verdicts.
+  It reports on save and returns failure for editor submission. External submissions are outside this gate.
+- **FR-014:** with a naming table, `new_asset = "assign"` is the default; `"check"` only checks.
+  Before naming checks: retain a name already starting with the correct prefix;
+  otherwise, use the prefix plus ruleset-parsed `asset` if exactly one asset of that type exists;
+  otherwise, prefix the proposed asset name, including multi-asset sources of the same type.
+  Show the original and assigned names. Never assign on reimport or rename existing assets.
+  Existing-name or within-import collisions must stop creation without assignment.
+  Invalid characters must remain UIV-N002 errors, not be repaired. Other errors still block creation.
+  Non-Interchange routes cannot assign names; post-checks must suggest a correction.
+- **Undetermined / RULE-003:** never treat missing facts as pass. Defer pre-creation unknowns.
+  If still unknown afterward, apply `on_unknown`, default `error`, alternatively `warning`.
+  Verdict composition is error first, then undetermined, otherwise pass.
+- **Opt-in / RULE-004:** absent limits mean no check. Naming requires its own table.
+  Without the tool table, perform no checks or name assignment; self-diagnosis must disclose this.
+- **Fail-closed / RULE-005:** configuration and internal errors must stop import and explain why.
+  Internal details go to the UE log; validation failures must not crash the editor.
+- **Disable switch / SEC-007:** start UE with `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1`
+  to disable checks and emit a startup warning. If needed, remove the pipeline and disable the plugin.
+  Confirm normal importing with one file.
+- **FR-013:** self-diagnosis must list UE/Python versions, required plugins, pipeline registration,
+  validation registration, and config loading. Missing registration must say entry blocking is inactive.
+
+## Interfaces
+
+### IF-001: Shared configuration
+
+Use `pipeline_init.load(start)`, its `root` and `config.name`, public `parse()` and
+`NameMismatchError`, `ruleset.is_excluded()`, and public configuration error types.
+`config.tools["ue-import-validator"]` exposes the tool table, but `config.tools` is not
+listed in pipeline-init's frozen 1.x reader attributes. Isolate access in one function
+and test the minimum and latest supported PyPI versions (TC-018). Listing the attribute
+in a future upstream release remains a candidate, not an existing guarantee.
+Read `asset_prefixes` and `content_root` from `Config/pipeline-init-unreal.json` version `"1.0"`.
+`[dcc.unreal].content_root` takes precedence. Reject wrong JSON format or major version;
+warn on a newer minor. Missing JSON is a configuration error; advise enabling Unreal
+and running `pipeline-init init --add-missing`.
+
+### IF-002: Tool configuration
+
+All TOML numbers below are examples, not recommendations. Projects must choose their limits.
+
+```toml
+[tool.ue-import-validator]
+config_version = "1.0"
+on_unknown = "error"
+exclude = ["Content/ThirdParty/**"]
+[tool.ue-import-validator.severity]
+"UIV-C001" = "warning"
+[tool.ue-import-validator.naming]
+new_asset = "assign"
+[tool.ue-import-validator.static_mesh]
+max_triangles = 50000
+min_size_cm = 1.0
+max_size_cm = 5000.0
+min_lods = 3
+lod_required_above_triangles = 5000
+require_collision = true
+max_material_slots = 4
+[tool.ue-import-validator.skeletal_mesh]
+max_triangles = 80000
+max_material_slots = 6
+[tool.ue-import-validator.texture]
+max_size = 4096
+power_of_two = true
+[[tool.ue-import-validator.overrides]]
+path = "Content/Characters/**"
+[tool.ue-import-validator.overrides.skeletal_mesh]
+max_triangles = 120000
+[[tool.ue-import-validator.exceptions]]
+path = "Content/Props/SM_Hero.uasset"
+rule = "UIV-P001"
+reason = "Hero prop for the opening scene"
+approver = "TA lead"
+expires = 2027-03-31
+```
+
+Reload configuration per import. Apply type defaults, then overrides in order; later values win. Paths are project-relative with `/`; `*` stays within a level, `**` spans levels. Either ruleset exclusion or tool exclusion skips checks. Exceptions match both path and rule.
+Missing reason/approver or an expired exception must not suppress a finding (RULE-006).
+Keep UIV exceptions here: `pipeline-exceptions.toml` accepts only PI IDs.
+Reject unknown keys, wrong types, negative numbers, and inverted ranges with file/key locations.
+Reject incompatible config major versions; warn on newer minors.
+
+### IF-003: Results and CLI
+
+Use `pipeline-report` version `"1.0"` unchanged; add no fields. Set `tool` to `pipeline-ue-import-validator` and `baselined` to `false`.
+Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source location, measurements, and limits in `message` and `suggestion`.
+JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
+FR-011: show one notification per import, the first three findings and total, plus the message log.
+Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
+Write only under `Saved/PipelineReports/ue-import-validator/`; retain the newest 100 reports.
+Use UTC timestamps and sequence numbers to avoid overwriting simultaneous reports.
+FR-012 commands: `pipeline-ue-import-validator config [PATH]` and `check-facts FILE`.
+Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error.
+
+### IF-004: Unreal integration
+
+Use `InterchangePythonPipelineBase` before creation; choose `set_enabled(False)` or
+`set_skip_node_import()` only after real-engine verification.
+Use `ImportSubsystem.on_asset_post_import`; check for an empty object after failed creation. Use `EditorValidatorBase` for save notifications and submission failure.
+Configure the pipeline last manually; the tool must not rewrite `Config/*.ini`.
+
+## Safety principles
+
+SEC-001–SEC-004: never execute configuration; read fixed-length PNG/TGA headers without decoding pixels.
+Validate header ranges; corrupt or truncated inputs become undetermined. Do not accept user regexes;
+bound path and type lengths. Clean up only report files named by this tool within its output directory.
+SEC-005–SEC-006: keep only the stated runtime dependency; use Trusted Publishing without stored tokens.
+This prevents mistakes, not hostile bypass: disabling the plugin removes enforcement.
+Use only original test assets; do not redistribute UE code or bundled content.
+
+## Testing strategy
+
+Write core/config tests first. Test boundaries, exclusions, exceptions, naming, and unknowns.
+Property tests must cover deterministic ordering and that relaxed limits add no violations. Integrate with real minimum/latest supported `pipeline-init`, CLI, and report-schema checks.
+Fake UE tests cover stopping, source isolation, reimport safety, registration, and internal errors.
+Fake tests are not engine evidence; correct the fake and reproduce failures before fixing engine differences.
+CI must run ruff, strict mypy, tests, layer checks, and title checks across three OSes and Python 3.11–3.13.
+NFR-009 requires at least 90% line and 80% branch coverage; fixtures must have no missed/false violations.
+NFR-001–NFR-002 targets: core ≤10 ms/asset, config reload ≤100 ms, import overhead ≤200 ms/file.
+Measure the first two in CI and overhead on the real engine; CI must finish within 10 minutes.
+Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
+
+## Milestones
+
+- **0.1.0:** TC-001–TC-014, TC-016–TC-020, TC-028–TC-032, TC-035 pass; facts work without UE.
+- **0.2.0:** TC-001–TC-036 pass and all required quality checks pass.
+- **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
+  the README opening explicitly states UE 5.4+ is unverified.
+- **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version; freeze IF-002, IF-003, and CLI.
+
+## Open questions to settle on a real engine
+
+Confirm hook names/arguments, node disabling, FBX routing, and pipeline installation steps.
+Confirm bundled Python compatibility, measurement units/counts, and post-import callback coverage.
+Confirm save notifications, editor submission rejection, localized UI, reimport safety, and disable recovery.
+Confirm assigned names preserve material references and satisfy TC-112; measure import overhead.
+If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.
