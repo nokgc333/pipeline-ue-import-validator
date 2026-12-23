@@ -34,7 +34,9 @@ class AssetFacts:
 
     Measurements default to None for unknown, never zero. Bounding-box edges are
     centimeters; callers leave size_cm None when units are uncertain. Triangle
-    and source polygon counts describe LOD0.
+    and source polygon counts describe LOD0. LOD counts include LOD0; simple
+    collisions count shapes. Complex-as-simple describes the active collision
+    policy. Material slots count each repeated material separately.
     """
 
     kind: AssetKind
@@ -45,6 +47,10 @@ class AssetFacts:
     size_cm: tuple[float, float, float] | None = None
     triangles: int | None = None
     polygons: int | None = None
+    lods: int | None = None
+    simple_collisions: int | None = None
+    complex_as_simple: bool | None = None
+    material_slots: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -57,6 +63,11 @@ class Limits:
     min_size_cm: float | None = None
     max_size_cm: float | None = None
     max_triangles: int | None = None
+    min_lods: int | None = None
+    lod_required_above_triangles: int | None = None
+    require_collision: bool = False
+    allow_complex_as_simple: bool = False
+    max_material_slots: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

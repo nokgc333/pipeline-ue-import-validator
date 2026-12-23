@@ -68,6 +68,10 @@ def test_dataclass_contracts() -> None:
         "size_cm",
         "triangles",
         "polygons",
+        "lods",
+        "simple_collisions",
+        "complex_as_simple",
+        "material_slots",
     ]
     for item in (facts, finding, Verdict()):
         assert not hasattr(item, "__dict__")
