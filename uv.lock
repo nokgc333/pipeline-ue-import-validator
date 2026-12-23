@@ -421,9 +421,21 @@ wheels = [
 ]
 
 [[package]]
+name = "pipeline-init"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/b2/5238477e687fbaa939b40d0726f960ab6bc31f865be08a656d53682265b2/pipeline_init-1.0.1.tar.gz", hash = "sha256:cfb348bc80d336ff07cc4ad77c6d5bf24e6238532640cce02e02dfebc33dc045", size = 338684, upload-time = "2026-12-22T15:57:19.702Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/14/a25062088bf6a7c621d44a86f4419b048b72f6fe29e0642aca31c21e9cd0/pipeline_init-1.0.1-py3-none-any.whl", hash = "sha256:8c8e4a2d79e7df746188b2abb8eabc6cd14426023becda9f3e505333a4667cf5", size = 73647, upload-time = "2026-12-22T15:57:18.615Z" },
+]
+
+[[package]]
 name = "pipeline-ue-import-validator"
 version = "0.0.0"
 source = { editable = "." }
+dependencies = [
+    { name = "pipeline-init" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -434,6 +446,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "pipeline-init", specifier = ">=1.0.1,<2" }]
 
 [package.metadata.requires-dev]
 dev = [
