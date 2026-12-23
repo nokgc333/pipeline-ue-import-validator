@@ -5,6 +5,7 @@ from pipeline_ue_import_validator.core import (
     AssetKind,
     Severity,
     Stage,
+    Verdict,
     check_name,
     propose_name,
 )
@@ -58,7 +59,7 @@ def test_check_name(
         expected.append(("UIV-N001", name, "SM_", suggestion))
     if bad:
         expected.append(("UIV-N002", bad, "A-Z a-z 0-9 _", None))
-    findings = check_name(facts, {"static_mesh": "SM_"}, base)
+    findings = check_name(facts, {"static_mesh": "SM_"}, base).findings
     assert isinstance(findings, tuple)
     assert all(f.severity is Severity.ERROR and f.path == facts.path for f in findings)
     assert [(f.rule_id, f.measured, f.limit, f.suggestion) for f in findings] == expected
@@ -68,7 +69,7 @@ def test_check_name(
 @pytest.mark.parametrize("stage", list(Stage))
 def test_opt_in_and_empty_prefix(kind: AssetKind, stage: Stage) -> None:
     facts = AssetFacts(kind=kind, stage=stage, name="Bad-", path="Content/A", source="source.fbx")
-    assert check_name(facts, {}, "Oak") == ()
-    assert check_name(facts, {"other": "SM_"}) == ()
-    findings = check_name(facts, {kind.value: ""})
+    assert check_name(facts, {}, "Oak") == Verdict()
+    assert check_name(facts, {"other": "SM_"}) == Verdict()
+    findings = check_name(facts, {kind.value: ""}).findings
     assert [finding.rule_id for finding in findings] == ["UIV-N002"]
