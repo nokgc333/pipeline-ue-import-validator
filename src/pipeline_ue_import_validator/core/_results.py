@@ -8,13 +8,15 @@ def violation(
     rule_id: str,
     measured: str | int | float | None,
     limit: str | int | float | None,
+    *,
+    severity: Severity = Severity.ERROR,
 ) -> Verdict:
-    """Return exactly one error with the supplied values and asset path."""
+    """Return exactly one finding with the supplied severity, values and asset path."""
     return Verdict(
         (
             Finding(
                 rule_id=rule_id,
-                severity=Severity.ERROR,
+                severity=severity,
                 path=facts.path,
                 measured=measured,
                 limit=limit,
