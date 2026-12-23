@@ -5,6 +5,7 @@ import zlib
 from pathlib import Path
 
 _HEADER_LENGTHS = {".png": 33, ".tga": 18}
+_PNG_DEPTHS = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
 
 
 def read_image_size(path: Path) -> tuple[int, int] | None:
@@ -20,7 +21,7 @@ def read_image_size(path: Path) -> tuple[int, int] | None:
     try:
         with path.open("rb", buffering=0) as stream:
             header = stream.read(length)
-    except OSError:
+    except (OSError, ValueError):  # ValueError: the path cannot be encoded for the system
         return None
     if len(header) != length:
         return None
@@ -29,6 +30,9 @@ def read_image_size(path: Path) -> tuple[int, int] | None:
             return None
         width, height = struct.unpack(">II", header[16:24])
         if not (1 <= width <= 2**31 - 1 and 1 <= height <= 2**31 - 1):
+            return None
+        depth, color, compression, filtering, interlace = header[24:29]
+        if depth not in _PNG_DEPTHS.get(color, ()) or compression or filtering or interlace > 1:
             return None
         if zlib.crc32(header[12:29]) != struct.unpack(">I", header[29:33])[0]:
             return None

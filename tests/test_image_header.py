@@ -9,8 +9,10 @@ import pytest
 from pipeline_ue_import_validator.image_header import read_image_size
 
 
-def png(width: int = 32, height: int = 16) -> bytes:
-    chunk = b"IHDR" + struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+def png(
+    width: int = 32, height: int = 16, style: tuple[int, int, int, int, int] = (8, 2, 0, 0, 0)
+) -> bytes:
+    chunk = b"IHDR" + struct.pack(">IIBBBBB", width, height, *style)
     return (
         b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + chunk + struct.pack(">I", zlib.crc32(chunk))
     )
@@ -44,6 +46,21 @@ def test_valid(tmp_path: Path, suffix: str, header: bytes, expected: tuple[int, 
         assert read_image_size(path) == expected
 
 
+def test_png_depth_and_color_combinations(tmp_path: Path) -> None:
+    allowed = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+    path = tmp_path / "image.png"
+    for color in range(8):
+        for depth in range(18):
+            path.write_bytes(png(style=(depth, color, 0, 0, 1)))
+            expected = (32, 16) if depth in allowed.get(color, ()) else None
+            assert read_image_size(path) == expected, (depth, color)
+
+
+@pytest.mark.parametrize("name", ["a\0.png", "\ud800.png", "a\0.tga"])
+def test_unusable_path(tmp_path: Path, name: str) -> None:
+    assert read_image_size(tmp_path / name) is None
+
+
 @pytest.mark.parametrize(("suffix", "header"), [(".png", png()), (".tga", tga())])
 def test_every_truncation(tmp_path: Path, suffix: str, header: bytes) -> None:
     path = tmp_path / ("image" + suffix)
@@ -59,6 +76,7 @@ def test_every_truncation(tmp_path: Path, suffix: str, header: bytes) -> None:
         (".png", png()[:offset] + bytes([png()[offset] ^ 1]) + png()[offset + 1 :])
         for offset in (0, 8, 12, 29)
     ]
+    + [(".png", png(style=s)) for s in ((8, 2, 1, 0, 0), (8, 2, 0, 1, 0), (8, 2, 0, 0, 2))]
     + [
         (".tga", tga()[:offset] + bytes([value]) + tga()[offset + 1 :])
         for offset, value in (
@@ -67,6 +85,7 @@ def test_every_truncation(tmp_path: Path, suffix: str, header: bytes) -> None:
             (2, 4),
             (2, 8),
             (2, 12),
+            (2, 32),
             (12, 0),
             (14, 0),
             (16, 0),
