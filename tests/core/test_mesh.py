@@ -91,6 +91,18 @@ def test_lods(
     assert check_lods(facts, Limits(lod_required_above_triangles=threshold)) == Verdict()
 
 
+@pytest.mark.parametrize("lods", [None, 0, 1])
+def test_minimum_of_one_lod_always_passes(lods: int | None) -> None:
+    facts = AssetFacts(
+        kind=AssetKind.STATIC_MESH,
+        stage=Stage.POST_CREATION,
+        name="SM_A",
+        path="Content/A",
+        lods=lods,
+    )
+    assert check_lods(facts, Limits(min_lods=1)) == Verdict()
+
+
 @pytest.mark.parametrize("stage", list(Stage))
 @pytest.mark.parametrize("kind", list(AssetKind))
 @pytest.mark.parametrize("shapes", [None, -1, 0, 1, 2])

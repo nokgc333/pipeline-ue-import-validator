@@ -5,11 +5,14 @@ from .model import AssetFacts, AssetKind, Limits, Verdict
 
 
 def check_lods(facts: AssetFacts, limits: Limits) -> Verdict:
-    """Require enough LODs above an optional triangle threshold; defer unknowns."""
-    if limits.min_lods is None:
+    """Require enough LODs above an optional triangle threshold; defer unknowns.
+
+    Every mesh has LOD0, so a minimum of one is always met.
+    """
+    if limits.min_lods is None or limits.min_lods <= 1:
         return Verdict()
     lods = facts.lods
-    if lods is not None and lods >= 1 and lods >= limits.min_lods:
+    if lods is not None and lods >= limits.min_lods:
         return Verdict()
     applies: bool | None = True
     threshold = limits.lod_required_above_triangles
