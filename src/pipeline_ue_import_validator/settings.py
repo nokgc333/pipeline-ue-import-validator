@@ -1,0 +1,208 @@
+"""Validate tool settings without resolving paths, severities, or override precedence."""
+
+import json
+import math
+import re
+import unicodedata
+import warnings
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Literal, NoReturn, cast
+
+from pipeline_init import Project
+from pipeline_init.config.project import ConfigWarning
+from pipeline_init.errors import PipelineInitError
+
+from .core.model import AssetKind, Severity
+
+LimitValues = Mapping[AssetKind, Mapping[str, int | float | bool]]
+_COUNTS = {"max_triangles", "min_lods", "lod_required_above_triangles", "max_material_slots"}
+_SIZES = {"min_size_cm", "max_size_cm"}
+_FLAGS = {"require_collision", "allow_complex_as_simple"}
+_FIELDS = {
+    "static_mesh": {key: key for key in _COUNTS | _SIZES | _FLAGS},
+    "skeletal_mesh": {key: key for key in _COUNTS | _SIZES},
+    "texture": {"max_size": "max_texture_size", "power_of_two": "require_power_of_two"},
+}
+_RULES = {
+    f"UIV-{rule}"
+    for rule in ("N001", "N002", "S001", "P001", "L001", "C001", "T001", "T002", "M001", "X001")
+}
+_ROOT_KEYS = {"config_version", "on_unknown", "exclude", "severity", "naming", "overrides"}
+_BASE = "tool.ue-import-validator"
+_ABSENT = object()
+_MAX_INTEGER = 2**63 - 1  # TOML guarantees 64-bit integers; larger ones break floats and messages
+
+
+class SettingsError(PipelineInitError):
+    """Report invalid settings with the source file and full dotted key."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Override:
+    """Hold a validated path and immutable limits in file order, without matching."""
+
+    path: str
+    limits: LimitValues
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Settings:
+    """Hold validated immutable settings; absent limits remain unconfigured."""
+
+    on_unknown: Severity = Severity.ERROR
+    exclude: tuple[str, ...] = ()
+    severity: Mapping[str, Severity] = field(default_factory=lambda: MappingProxyType({}))
+    new_asset: Literal["assign", "check"] | None = None
+    limits: LimitValues = field(default_factory=lambda: MappingProxyType({}))
+    overrides: tuple[Override, ...] = ()
+
+
+def _tool_table(project: Project) -> object:
+    """Isolate config.tools: this attribute is not in pipeline-init's frozen 1.x list."""
+    return project.config.tools.get("ue-import-validator", _ABSENT)
+
+
+@dataclass(frozen=True)
+class _Reader:
+    source: str
+
+    def fail(self, key: str, reason: str) -> NoReturn:
+        raise SettingsError(self.source, key, reason)
+
+    def table(
+        self, value: object, key: str, allowed: set[str] | None = None
+    ) -> Mapping[str, object]:
+        if not isinstance(value, Mapping):
+            self.fail(key, "expected a table")
+        table = cast(Mapping[str, object], value)
+        for name in table:
+            if allowed is not None and name not in allowed:
+                reason = (
+                    "exceptions are not supported yet and would have no effect"
+                    if name == "exceptions"
+                    else "unknown key; expected a supported key"
+                )
+                bare = re.fullmatch(r"[A-Za-z0-9_-]+", name)
+                self.fail(f"{key}.{name if bare else json.dumps(name, ensure_ascii=False)}", reason)
+        return table
+
+    def array(self, value: object, key: str) -> tuple[object, ...]:
+        if not isinstance(value, tuple):
+            self.fail(key, "expected an array")
+        return cast(tuple[object, ...], value)
+
+    def path(self, value: object, key: str) -> str:
+        if (
+            not isinstance(value, str)
+            or not 0 < len(value) <= 1024
+            or "\\" in value
+            or re.search(r"[A-Za-z]:", value)
+            or any(part in ("", ".", "..") for part in value.split("/"))
+            or any(unicodedata.category(char) in ("Cc", "Cs") for char in value)
+        ):
+            self.fail(key, "expected a safe project-relative path of 1-1024 characters")
+        return value
+
+    def severity(self, value: object, key: str) -> Severity:
+        if not isinstance(value, str) or value not in ("error", "warning"):
+            self.fail(key, "expected error or warning")
+        return Severity(value)
+
+    def limits(self, table: Mapping[str, object], key: str) -> LimitValues:
+        """Validate each table; conflicts created only by merging overrides are checked later."""
+        result: dict[AssetKind, Mapping[str, int | float | bool]] = {}
+        for kind, fields in _FIELDS.items():
+            if kind not in table:
+                continue
+            location = f"{key}.{kind}"
+            values = self.table(table[kind], location, set(fields))
+            limits: dict[str, int | float | bool] = {}
+            for name, value in values.items():
+                target = fields[name]
+                if name in _FLAGS or target == "require_power_of_two":
+                    valid = type(value) is bool
+                    expected = "expected a boolean"
+                elif name in _SIZES:
+                    valid = (
+                        isinstance(value, (int, float))
+                        and not isinstance(value, bool)
+                        and value >= 0
+                        and (
+                            math.isfinite(value)
+                            if isinstance(value, float)
+                            else value <= _MAX_INTEGER
+                        )
+                    )
+                    expected = "expected a finite non-negative number (integers up to 2**63-1)"
+                else:
+                    valid = type(value) is int and 0 <= value <= _MAX_INTEGER
+                    expected = "expected an integer from 0 to 2**63-1"
+                if not valid:
+                    self.fail(f"{location}.{name}", expected)
+                limits[target] = cast(int | float | bool, value)
+            if (
+                "min_size_cm" in limits
+                and "max_size_cm" in limits
+                and limits["min_size_cm"] > limits["max_size_cm"]
+            ):
+                self.fail(f"{location}.min_size_cm", "expected min_size_cm <= max_size_cm")
+            result[AssetKind(kind)] = MappingProxyType(limits)
+        return MappingProxyType(result)
+
+
+def load_settings(project: Project) -> Settings | None:
+    """Return None without a tool table; otherwise validate it or raise SettingsError."""
+    raw = _tool_table(project)
+    if raw is _ABSENT:
+        return None
+    reader = _Reader(str(project.root / "pipeline.toml"))
+    table = reader.table(raw, _BASE)
+    version = table.get("config_version")
+    key = f"{_BASE}.config_version"
+    if not isinstance(version, str) or re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}", version) is None:
+        reader.fail(key, "expected config_version as an ASCII major.minor string")
+    major, minor = map(int, version.split("."))
+    if major != 1:
+        reader.fail(key, "expected config_version major 1")
+    if minor > 0:
+        warnings.warn(
+            f"{reader.source}: {key}: newer minor {version}; reading settings",
+            ConfigWarning,
+            stacklevel=2,
+        )
+    reader.table(table, _BASE, _ROOT_KEYS | _FIELDS.keys())
+    severity = reader.table(table.get("severity", {}), f"{_BASE}.severity", _RULES | {"UIV-X002"})
+    if "UIV-X002" in severity:
+        reader.fail(f"{_BASE}.severity.UIV-X002", "expected on_unknown to configure UIV-X002")
+    naming = None
+    if "naming" in table:
+        naming_table = reader.table(table["naming"], f"{_BASE}.naming", {"new_asset"})
+        naming = naming_table.get("new_asset", "assign")
+        if not isinstance(naming, str) or naming not in ("assign", "check"):
+            reader.fail(f"{_BASE}.naming.new_asset", "expected assign or check")
+    overrides = []
+    for index, value in enumerate(reader.array(table.get("overrides", ()), f"{_BASE}.overrides")):
+        location = f"{_BASE}.overrides[{index}]"
+        entry = reader.table(value, location, {"path", *_FIELDS})
+        overrides.append(
+            Override(
+                path=reader.path(entry.get("path"), f"{location}.path"),
+                limits=reader.limits(entry, location),
+            )
+        )
+    exclude = reader.array(table.get("exclude", ()), f"{_BASE}.exclude")
+    severities = {
+        name: reader.severity(value, f"{_BASE}.severity.{name}") for name, value in severity.items()
+    }
+    return Settings(
+        on_unknown=reader.severity(table.get("on_unknown", "error"), f"{_BASE}.on_unknown"),
+        exclude=tuple(
+            reader.path(value, f"{_BASE}.exclude[{index}]") for index, value in enumerate(exclude)
+        ),
+        severity=MappingProxyType(severities),
+        new_asset=cast(Literal["assign", "check"] | None, naming),
+        limits=reader.limits(table, _BASE),
+        overrides=tuple(overrides),
+    )

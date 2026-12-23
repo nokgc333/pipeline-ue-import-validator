@@ -209,7 +209,9 @@ Reload configuration per import. Apply type defaults, then overrides in order; l
 Missing reason/approver or an expired exception must not suppress a finding (RULE-006).
 Keep UIV exceptions here: `pipeline-exceptions.toml` accepts only PI IDs.
 Reject unknown keys, wrong types, negative numbers, and inverted ranges with file/key locations.
-Reject incompatible config major versions; warn on newer minors.
+Require `config_version`. Reject incompatible config major versions; warn on newer minors.
+Unknown keys remain errors even with a newer minor. UIV-X002 severity comes from `on_unknown`.
+Until exceptions are implemented, reject the `exceptions` key instead of ignoring it.
 
 ### IF-003: Results and CLI
 
