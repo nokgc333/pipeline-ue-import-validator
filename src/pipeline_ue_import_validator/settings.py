@@ -1,5 +1,6 @@
 """Validate tool settings without resolving paths, severities, or override precedence."""
 
+import json
 import math
 import re
 import unicodedata
@@ -31,6 +32,7 @@ _RULES = {
 _ROOT_KEYS = {"config_version", "on_unknown", "exclude", "severity", "naming", "overrides"}
 _BASE = "tool.ue-import-validator"
 _ABSENT = object()
+_MAX_INTEGER = 2**63 - 1  # TOML guarantees 64-bit integers; larger ones break floats and messages
 
 
 class SettingsError(PipelineInitError):
@@ -82,7 +84,8 @@ class _Reader:
                     if name == "exceptions"
                     else "unknown key; expected a supported key"
                 )
-                self.fail(f"{key}.{name}", reason)
+                bare = re.fullmatch(r"[A-Za-z0-9_-]+", name)
+                self.fail(f"{key}.{name if bare else json.dumps(name, ensure_ascii=False)}", reason)
         return table
 
     def array(self, value: object, key: str) -> tuple[object, ...]:
@@ -126,12 +129,16 @@ class _Reader:
                         isinstance(value, (int, float))
                         and not isinstance(value, bool)
                         and value >= 0
-                        and (not isinstance(value, float) or math.isfinite(value))
+                        and (
+                            math.isfinite(value)
+                            if isinstance(value, float)
+                            else value <= _MAX_INTEGER
+                        )
                     )
-                    expected = "expected a finite non-negative number"
+                    expected = "expected a finite non-negative number (integers up to 2**63-1)"
                 else:
-                    valid = type(value) is int and value >= 0
-                    expected = "expected a non-negative integer, not a boolean"
+                    valid = type(value) is int and 0 <= value <= _MAX_INTEGER
+                    expected = "expected an integer from 0 to 2**63-1"
                 if not valid:
                     self.fail(f"{location}.{name}", expected)
                 limits[target] = cast(int | float | bool, value)

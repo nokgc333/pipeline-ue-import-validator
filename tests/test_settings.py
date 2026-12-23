@@ -118,6 +118,9 @@ BAD = [
         for v in [None, 1, "1", "1.0.0", "\u0661.0", "1.0000000000", "1000000000.0", "2.0"]
     ],
     ({"typo": 0}, "typo", "unknown"),
+    ({"static_mesh.max_triangles": 5}, '"static_mesh.max_triangles"', "unknown"),
+    ({"": 1}, '""', "unknown"),
+    ({"texture": {'a"b': 1}}, 'texture."a\\"b"', "unknown"),
     ({"exceptions": []}, "exceptions", "not supported yet"),
     ({"on_unknown": "info"}, "on_unknown", "error or warning"),
     ({"severity": {"UIV-X002": "error"}}, "severity.UIV-X002", "on_unknown"),
@@ -152,7 +155,8 @@ BAD = [
         for v in (
             [0, "true"]
             if type(good) is bool
-            else [True, -1, "0", float("inf"), float("nan")] + ([] if "size_cm" in key else [0.5])
+            else [True, -1, "0", float("inf"), float("nan"), 2**63]
+            + ([] if "size_cm" in key else [0.5])
         )
     ],
     ({"overrides": [{"path": "a", "texture": 0}]}, "overrides[0].texture", "table"),
@@ -173,14 +177,15 @@ def test_rejections(
 
 
 def test_versions_defaults_and_large_sizes(project: pipeline_init.Project) -> None:
-    with pytest.warns(ConfigWarning, match="config_version"):
+    with pytest.warns(ConfigWarning, match="config_version") as caught:
         data = {
             "config_version": "1.999999999",
             "naming": {},
-            "static_mesh": {"min_size_cm": 10**400, "max_size_cm": 10**400},
+            "static_mesh": {"min_size_cm": 2**63 - 1, "max_size_cm": 1e300, "min_lods": 2**63 - 1},
         }
         settings = load_settings(configured(project, data))
     assert settings is not None and settings.new_asset == "assign"
+    assert caught[0].filename == __file__
     with pytest.warns(ConfigWarning), pytest.raises(SettingsError, match="unknown"):
         load_settings(configured(project, {"config_version": "1.1", "unknown": 1}))
 
