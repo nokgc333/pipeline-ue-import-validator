@@ -1,35 +1,77 @@
 import ast
 import sys
+from importlib.util import resolve_name
 from pathlib import Path
 
-PACKAGE = Path(__file__).parents[1] / "src" / "pipeline_ue_import_validator"
-CORE = "pipeline_ue_import_validator.core"
+import pytest
+
+ROOT = "pipeline_ue_import_validator"
+CORE = f"{ROOT}.core"
+ADAPTER = f"{ROOT}.unreal_adapter"
+PACKAGE = Path(__file__).parents[1] / "src" / ROOT
 
 
-def test_import_layers() -> None:
+def within(module: str, parent: str) -> bool:
+    return module == parent or module.startswith(parent + ".")
+
+
+def forbidden_imports(source: str, package: str) -> list[str]:
+    """Return imports that a module located in ``package`` must not contain."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            modules = targets = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = resolve_name("." * node.level + (node.module or ""), package)
+            modules = [base]
+            targets = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+        else:
+            continue
+        if not within(package, ADAPTER):
+            found += [name for name in targets if within(name, "unreal") or within(name, ADAPTER)]
+        if within(package, CORE):
+            found += [
+                name
+                for name in modules
+                if name.split(".")[0] not in sys.stdlib_module_names and not within(name, CORE)
+            ]
+    return found
+
+
+def test_package_respects_layers() -> None:
     files = list(PACKAGE.rglob("*.py"))
-    core_files = [file for file in files if file.is_relative_to(PACKAGE / "core")]
-    assert files and core_files
+    assert PACKAGE / "core" / "model.py" in files
     for file in files:
-        relative = file.relative_to(PACKAGE)
-        in_core = file in core_files
-        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
-            if not isinstance(node, (ast.Import, ast.ImportFrom)):
-                continue
-            names = [alias.name for alias in node.names]
-            modules = names if isinstance(node, ast.Import) else [node.module or ""]
-            if relative.parts[0] != "unreal_adapter":
-                assert all(module.split(".")[0] != "unreal" for module in modules), file
-                if isinstance(node, ast.ImportFrom) and not node.module:
-                    assert "unreal" not in names, file
-            if not in_core:
-                continue
-            if isinstance(node, ast.ImportFrom) and node.level:
-                assert node.level < len(relative.parts), file
-            else:
-                assert all(
-                    module.split(".")[0] in sys.stdlib_module_names
-                    or module == CORE
-                    or module.startswith(CORE + ".")
-                    for module in modules
-                ), file
+        package = ".".join([ROOT, *file.relative_to(PACKAGE).parent.parts])
+        assert forbidden_imports(file.read_text(encoding="utf-8"), package) == [], file
+
+
+@pytest.mark.parametrize(
+    ("package", "source"),
+    [
+        (ROOT, "import unreal"),
+        (ROOT, "from unreal import Name"),
+        (ROOT, "from . import unreal_adapter"),
+        (ROOT, "from .unreal_adapter import hooks"),
+        (ROOT, f"import {ADAPTER}.hooks"),
+        (ROOT, f"from {ROOT} import unreal_adapter"),
+        (ROOT, "def run():\n    from .unreal_adapter import hooks"),
+        (CORE, "import pipeline_init"),
+        (CORE, "from .. import cli"),
+        (CORE, "from ..config import load"),
+    ],
+)
+def test_forbidden_imports_are_found(package: str, source: str) -> None:
+    assert forbidden_imports(source, package)
+
+
+@pytest.mark.parametrize(
+    ("package", "source"),
+    [
+        (ADAPTER, "import unreal\nfrom . import hooks\nfrom ..core import Verdict"),
+        (ROOT, "import pipeline_init\nfrom .core import Verdict"),
+        (CORE, f"import os.path\nfrom .model import Verdict\nfrom {CORE} import model"),
+    ],
+)
+def test_allowed_imports_pass(package: str, source: str) -> None:
+    assert forbidden_imports(source, package) == []
