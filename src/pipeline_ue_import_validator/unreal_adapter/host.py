@@ -27,9 +27,13 @@ def disabled(language: Language) -> bool:
     return True
 
 
+def project_folder() -> Path:
+    return Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+
+
 def load_project_configuration() -> Configuration | None:
     """Read the settings of the open project again, or return None without a tool table."""
-    root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+    root = project_folder()
     if not (root / "pipeline.toml").is_file():
         # The search would go on in the parents, whose patterns do not match the asset paths.
         raise SettingsError("pipeline.toml", str(root), "the Unreal project folder must have it")

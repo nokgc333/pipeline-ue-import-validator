@@ -187,6 +187,62 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "en": "WARNING The import checks are disabled by {detail}.",
         "ja": "WARNING {detail}により、取り込みの検査は無効です。",
     },
+    "engine": {
+        "en": "OK Unreal Engine {detail}",
+        "ja": "OK Unreal Engine {detail}",
+    },
+    "old engine": {
+        "en": "ERROR Unreal Engine 5.4 or later is required. This is {detail}.",
+        "ja": "ERROR Unreal Engine 5.4以上が必要です。現在は{detail}です。",
+    },
+    "python": {
+        "en": "OK Python {detail}",
+        "ja": "OK Python {detail}",
+    },
+    "plugins": {
+        "en": "OK Required plugins are enabled: {detail}",
+        "ja": "OK 必要なプラグインは有効です: {detail}",
+    },
+    "missing plugins": {
+        "en": "ERROR Enable these plugins: {detail}",
+        "ja": "ERROR 次のプラグインを有効にしてください: {detail}",
+    },
+    "settings": {
+        "en": "OK The settings of {detail} can be read.",
+        "ja": "OK {detail}の設定を読み込めます。",
+    },
+    "no settings": {
+        "en": "ERROR pipeline.toml has no {detail} table, so nothing is checked.",
+        "ja": "ERROR pipeline.tomlに{detail}の表が無いため、何も検査しません。",
+    },
+    "gate": {
+        "en": "OK The pipeline that stops imports is last in these stacks: {detail}",
+        "ja": "OK 取り込みを止めるパイプラインは、次の列の最後にあります: {detail}",
+    },
+    "no gate": {
+        "en": "ERROR Imports are NOT stopped before creation. "
+        "In the Interchange project settings, add the pipeline as the last one of: {detail}",
+        "ja": "ERROR 取り込みは入口では止まりません。"
+        "Interchangeのプロジェクト設定で、次の列の最後にパイプラインを足してください: {detail}",
+    },
+    "legacy fbx": {
+        "en": "ERROR FBX files are not stopped before creation, because Interchange does not "
+        "import them. Turn on {detail}.",
+        "ja": "ERROR FBXはInterchangeで取り込まれないため、入口では止まりません。"
+        "{detail}を有効にしてください。",
+    },
+    "connected": {
+        "en": "OK Connected: {detail}",
+        "ja": "OK 接続済み: {detail}",
+    },
+    "no import check": {
+        "en": "ERROR The check after an import is not connected. Call {detail} at startup.",
+        "ja": "ERROR 取り込んだ後の検査が接続されていません。起動時に{detail}を呼んでください。",
+    },
+    "no validation": {
+        "en": "ERROR The Data Validation check is not connected. Call {detail} at startup.",
+        "ja": "ERROR データ検証の検査が接続されていません。起動時に{detail}を呼んでください。",
+    },
     "no report": {
         "en": "WARNING The report file could not be written: {detail}",
         "ja": "WARNING 結果のファイルを書けませんでした: {detail}",

@@ -149,6 +149,9 @@ class Delegate:
         if function not in self.callables:
             self.callables.append(function)
 
+    def contains_callable(self, function: Callable[..., None]) -> bool:
+        return function in self.callables
+
 
 class ImportSubsystem:
     def __init__(self) -> None:
@@ -321,6 +324,25 @@ class InterchangeSourceData:
 class InterchangePythonPipelineBase: ...
 
 
+class Class:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def get_name(self) -> str:
+        return self.name
+
+
+class InterchangePythonPipelineAsset(Object):
+    def __init__(self, class_name: str) -> None:
+        super().__init__("/Game/Pipelines/Pipeline", python_class=Class(class_name))
+
+
+class SystemLibrary:
+    @staticmethod
+    def get_engine_version() -> str:
+        return "5.5.4-40574608+++UE5+Release-5.5"
+
+
 def _same(*_: Any, **__: Any) -> Callable[[Any], Any]:
     return lambda target: target
 
@@ -346,6 +368,14 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     paths = type("Paths", (), functions)
     entries: dict[str, object] = {"Paths": paths, "uclass": _same, "ufunction": _same}
     entries["get_editor_subsystem"] = subsystems.get
+    entries["assets"] = {}
+    entries["load_asset"] = lambda name: module.assets.get(name)
+    entries["variables"] = {}
+    library = type("SystemLibrary", (SystemLibrary,), {})
+    library.get_console_variable_bool_value = staticmethod(  # type: ignore[attr-defined]
+        lambda name: module.variables.get(name, True)
+    )
+    entries["SystemLibrary"] = library
     for level in ("log", "log_warning", "log_error"):
         entries[level] = lambda text, level=level: log.append((level, text))
     for name, value in entries.items():

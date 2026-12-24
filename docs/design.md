@@ -296,6 +296,17 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
   claim to have validated assets without rules;
 - `register()` must run when the editor starts. The installation steps are settled on a real engine.
 
+Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
+
+- logs one `OK`, `WARNING` or `ERROR` line for each condition and returns whether all of them are met;
+- recognizes plugins by the classes they add, because the function that lists plugins needs another plugin;
+- reads the pipeline stacks from `Config/DefaultEngine.ini`, because the UE 5.5 Python reference has no class for the
+  Interchange project settings. The format follows `BaseEngine.ini` of UE 5.1. Overrides for one user or platform
+  are not seen;
+- requires this tool as the last pipeline of every stack, for content and for levels, because any stack can be chosen.
+  A stack that cannot be read or loaded counts as unprotected;
+- reports FBX imports as unprotected when `Interchange.FeatureFlags.Import.FBX` is off.
+
 Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
