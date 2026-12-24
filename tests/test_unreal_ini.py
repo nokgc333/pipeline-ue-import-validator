@@ -24,10 +24,19 @@ def test_lists_for_single_translators_are_included(order: str) -> None:
     assert name == "Assets" and sorted(lists) == [["/I/T.T"], ["A"]]
 
 
+def test_missing_lists_count_as_empty() -> None:
+    for fields, expected in (
+        ('PerTranslator=((T="x",Pipelines=(A)))', [[], ["A"]]),
+        ('PerTranslator=((T="x"),(T="y",Pipelines=(B))),Pipelines=(A)', [["A"], [], ["B"]]),
+        ("PerTranslator=(),Pipelines=(A)", [["A"]]),
+    ):
+        assert pipeline_stacks(f"(PipelineStacks=((S, ({fields}))))") == [("S", expected)]
+
+
 def test_a_stack_without_pipelines_is_kept() -> None:
-    assert pipeline_stacks('(pipelinestacks=(("A", ()),("B", (Other=1))))') == [
-        ("A", []),
-        ("B", []),
+    assert pipeline_stacks('(pipelinestacks=(("A", ()),("B", (Other=(x)))))') == [
+        ("A", [[]]),
+        ("B", [[]]),
     ]
 
 
@@ -43,6 +52,7 @@ def test_a_stack_without_pipelines_is_kept() -> None:
         "(PipelineStacks=((A, ())),PipelineStacks=((B, ())))",
         "(PipelineStacks=(A))",
         "(PipelineStacks=((A)))",
+        "(PipelineStacks=((A, B)))",
         "(PipelineStacks=(((), ())))",
         "(PipelineStacks=((A, (Pipelines=x))))",
         "(PipelineStacks=((A, (Pipelines=((B))))))",

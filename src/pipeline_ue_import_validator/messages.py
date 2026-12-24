@@ -229,9 +229,11 @@ _NOTICES: dict[str, dict[Language, str]] = {
     },
     "no stacks": {
         "en": "ERROR Imports are NOT stopped before creation. Config/DefaultEngine.ini has no "
-        "readable pipeline stacks for: {detail}",
+        "readable pipeline stacks for: {detail}. In the Interchange project settings, add the "
+        "pipeline as the last one of each stack.",
         "ja": "ERROR 取り込みは入口では止まりません。Config/DefaultEngine.iniから、"
-        "次のパイプラインの列を読み取れません: {detail}",
+        "次のパイプラインの列を読み取れません: {detail}。"
+        "Interchangeのプロジェクト設定で、各列の最後にパイプラインを足してください。",
     },
     "bypass": {
         "en": "ERROR Some files are not stopped before creation, because Interchange does not "

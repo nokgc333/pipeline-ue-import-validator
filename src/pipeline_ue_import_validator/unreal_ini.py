@@ -29,11 +29,11 @@ def read_settings(path: Path) -> dict[str, str]:
     inside = False
     for line in map(str.strip, text.splitlines()):
         if line.startswith("["):
-            inside = line.lower() == _SECTION
+            inside = line.lower().startswith(_SECTION)  # a comment may follow
         elif inside and "=" in line:
             key, _, value = line.partition("=")
             name = key.strip().lower()
-            plain = name.lstrip("+-.!@*^")
+            plain = name.lstrip("+-.!@*^~")
             values[plain] = value if plain == name else ""
     return values
 
@@ -90,21 +90,27 @@ def _parse(text: str) -> Value:
 
 
 def _pipeline_lists(value: Value) -> list[list[str]]:
-    """Return every list of pipelines in a stack, also those for single translators."""
+    """Return the list of pipelines of a stack, then those that it keeps for single translators.
+
+    A missing list counts as empty, because the engine can leave out members with default values.
+    """
     if isinstance(value, str):
-        return []
-    found = []
+        raise ValueError("expected fields in parentheses")
+    own: list[str] = []
+    nested: list[list[str]] = []
     for key, item in value:
         if key != "pipelines":
-            found += _pipeline_lists(item)
+            if not isinstance(item, str):
+                for _, entry in item:
+                    if not isinstance(entry, str):
+                        nested += _pipeline_lists(entry)
         elif isinstance(item, str):
             raise ValueError("Pipelines is not a list")
         else:
-            paths = [path for name, path in item if name is None and isinstance(path, str)]
-            if len(paths) != len(item):
+            own = [path for name, path in item if name is None and isinstance(path, str)]
+            if len(own) != len(item):
                 raise ValueError("Pipelines contains something else than paths")
-            found.append(paths)
-    return found
+    return [own, *nested]
 
 
 def pipeline_stacks(text: str) -> list[tuple[str, list[list[str]]]]:

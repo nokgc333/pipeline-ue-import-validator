@@ -107,6 +107,8 @@ def test_nothing_is_connected(diagnose: Diagnose, project: Path) -> None:
         (GOOD + SECTION + "SceneImportSettings=()\n", "Import Into Level"),
         (GOOD + SECTION.lower() + "sceneimportsettings=()\n", "Import Into Level"),
         (GOOD + "!ContentImportSettings=ClearArray\n", "Import Content"),
+        (GOOD + "~ContentImportSettings=()\n", "Import Content"),
+        (GOOD + SECTION.strip() + " // later\nSceneImportSettings=()\n", "Import Into Level"),
         (GOOD.replace('("Textures", (Pip', '("Tex (old)", (Other=1,Pip'), None),
         (GOOD.replace('("Textures", (', '("Textures", (Per=((Pipelines=())),'), "Textures"),
     ],
@@ -133,7 +135,7 @@ def test_utf16_settings_are_read(diagnose: Diagnose, project: Path) -> None:
     assert "NOT stopped" in problems(diagnose()[1])[0]
 
 
-@pytest.mark.parametrize("name", ["Enable", "FBX", "OBJ", "PNG", "TGA"])
+@pytest.mark.parametrize("name", ["Enable", "FBX", "GLTF", "OBJ", "PNG", "TGA"])
 def test_files_that_bypass_interchange(diagnose: Diagnose, engine: Engine, name: str) -> None:
     register()
     module, _ = engine

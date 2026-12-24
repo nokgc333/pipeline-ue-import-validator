@@ -26,7 +26,7 @@ _SETTINGS = {
     "sceneimportsettings": "Import Into Level",
 }
 _VARIABLES = [
-    f"Interchange.FeatureFlags.Import.{n}" for n in ("Enable", "FBX", "OBJ", "PNG", "TGA")
+    f"Interchange.FeatureFlags.Import.{n}" for n in ("Enable", "FBX", "GLTF", "OBJ", "PNG", "TGA")
 ]
 _REGISTER = "pipeline_ue_import_validator.unreal_adapter.startup.register()"
 Line = tuple[str, str]
@@ -89,7 +89,7 @@ def _gate() -> Iterator[Line]:
             unknown.append(label)
             continue
         for name, lists in stacks:
-            safe = lists and all(paths and _is_validator(paths[-1]) for paths in lists)
+            safe = all(paths and _is_validator(paths[-1]) for paths in lists)
             (good if safe else bad).append(f"{label} > {name}")
     if bad:
         yield "no gate", ", ".join(bad)
