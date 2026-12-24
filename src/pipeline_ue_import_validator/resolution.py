@@ -1,6 +1,6 @@
 """Apply validated settings to one asset: limits, exclusions and severities."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -76,6 +76,24 @@ def resolve_limits(settings: Settings, kind: AssetKind, path: str) -> Limits:
         reason = f"expected min_size_cm <= max_size_cm after merging overrides for {path}"
         raise SettingsError(settings.source, conflict, reason)
     return Limits(**values)
+
+
+def size_conflicts(settings: Settings) -> Iterator[str]:
+    """Yield overrides whose size limits conflict with the base limits.
+
+    These are only possible errors: another override that also matches can resolve them.
+    """
+    for index, override in enumerate(settings.overrides):
+        for kind, changes in override.limits.items():
+            values = {**settings.limits.get(kind, {}), **changes}
+            low, high = values.get("min_size_cm"), values.get("max_size_cm")
+            if low is not None and high is not None and low > high:
+                yield f"{BASE}.overrides[{index}].{kind}"
+
+
+def ruleset_exclusions(project: Project) -> tuple[str, ...]:
+    """Isolate Ruleset.exclude: this attribute is not in pipeline-init's frozen 1.x list."""
+    return project.ruleset.exclude
 
 
 def is_excluded(project: Project, settings: Settings, path: str) -> bool:

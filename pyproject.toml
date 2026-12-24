@@ -18,6 +18,9 @@ classifiers = [
 ]
 keywords = ["pipeline", "unreal-engine", "asset-validation", "interchange", "game-development"]
 
+[project.scripts]
+pipeline-ue-import-validator = "pipeline_ue_import_validator.cli:main"
+
 [project.urls]
 Repository = "https://github.com/nokgc333/pipeline-ue-import-validator"
 

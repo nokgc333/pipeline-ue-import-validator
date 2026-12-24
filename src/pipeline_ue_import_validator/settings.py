@@ -32,7 +32,8 @@ _RULES = {
 _ROOT_KEYS = {"config_version", "on_unknown", "exclude", "severity", "naming", "overrides"}
 BASE = "tool.ue-import-validator"
 _ABSENT = object()
-_MAX_INTEGER = 2**63 - 1  # TOML guarantees 64-bit integers; larger ones break floats and messages
+_MAX_BYTES = 1024 * 1024
+MAX_INTEGER = 2**63 - 1  # TOML guarantees 64-bit integers; larger ones break floats and messages
 
 
 class SettingsError(PipelineInitError):
@@ -63,6 +64,18 @@ class Settings:
     overrides: tuple[Override, ...] = ()
 
 
+def limit_key(kind: AssetKind, name: str) -> str:
+    """Return the key that sets a limit in pipeline.toml."""
+    return next(key for key, target in _FIELDS[kind].items() if target == name)
+
+
+def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate key in one object")
+    return result
+
+
 def _tool_table(project: Project) -> object:
     """Isolate config.tools: this attribute is not in pipeline-init's frozen 1.x list."""
     return project.config.tools.get("ue-import-validator", _ABSENT)
@@ -73,9 +86,26 @@ class Reader:
     """Validate values from one file; every failure names that file and the key."""
 
     source: str
+    error: type[SettingsError] = SettingsError
 
     def fail(self, key: str, reason: str) -> NoReturn:
-        raise SettingsError(self.source, key, reason)
+        raise self.error(self.source, key, reason)
+
+    def document(self, missing: str) -> object:
+        """Return the parsed JSON file; missing is the reason to give when it does not exist."""
+        try:
+            with open(self.source, "rb") as stream:
+                data = stream.read(_MAX_BYTES + 1)
+        except FileNotFoundError:
+            self.fail("file", missing)
+        except OSError as error:
+            self.fail("file", f"cannot read: {error.strerror}")
+        if len(data) > _MAX_BYTES:
+            self.fail("file", "expected at most 1 MiB")
+        try:
+            return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique)
+        except (ValueError, RecursionError) as error:
+            self.fail("syntax", f"expected valid UTF-8 JSON: {error}")
 
     def table(
         self, value: object, key: str, allowed: set[str] | None = None
@@ -153,12 +183,12 @@ class Reader:
                         and (
                             math.isfinite(value)
                             if isinstance(value, float)
-                            else value <= _MAX_INTEGER
+                            else value <= MAX_INTEGER
                         )
                     )
                     expected = "expected a finite non-negative number (integers up to 2**63-1)"
                 else:
-                    valid = type(value) is int and 0 <= value <= _MAX_INTEGER
+                    valid = type(value) is int and 0 <= value <= MAX_INTEGER
                     expected = "expected an integer from 0 to 2**63-1"
                 if not valid:
                     self.fail(f"{location}.{name}", expected)
