@@ -169,7 +169,7 @@ warn on a newer minor. Missing JSON is a configuration error; advise enabling Un
 and running `pipeline-init init --add-missing`.
 Ignore other keys and asset kinds: pipeline-init owns this format and may extend it.
 Reject duplicate keys, prefixes outside 1-64 ASCII letters, digits, or `_`, and files over 1 MiB.
-`dcc("unreal").settings` is also absent from the frozen list; isolate it in one function (TC-018).
+`dcc("unreal").settings` and `ruleset.exclude` are also absent from the frozen list; isolate each in one function (TC-018).
 
 ### IF-002: Tool configuration
 

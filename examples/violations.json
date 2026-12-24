@@ -1,0 +1,125 @@
+{
+  "format": "ue-import-facts",
+  "version": "1.0",
+  "assets": [
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "tree",
+      "path": "Content/Props/tree.uasset",
+      "source": "tree_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 4000,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_rock-a",
+      "path": "Content/Props/SM_rock-a.uasset",
+      "source": "rock-a_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 4000,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_coin",
+      "path": "Content/Props/SM_coin.uasset",
+      "source": "coin_model_v001.fbx",
+      "size_cm": [0.4, 0.4, 0.05],
+      "triangles": 4000,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_house",
+      "path": "Content/Environments/SM_house.uasset",
+      "source": "house_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 82000,
+      "lods": 3,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_bridge",
+      "path": "Content/Environments/SM_bridge.uasset",
+      "source": "bridge_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 20000,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_crate",
+      "path": "Content/Props/SM_crate.uasset",
+      "source": "crate_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 4000,
+      "lods": 1,
+      "simple_collisions": 0,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_lamp",
+      "path": "Content/Props/SM_lamp.uasset",
+      "source": "lamp_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "triangles": 4000,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 6
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_barrel",
+      "path": "Content/Props/SM_barrel.uasset",
+      "source": "barrel_model_v001.fbx",
+      "size_cm": [120, 80, 200],
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "texture",
+      "stage": "post_creation",
+      "name": "T_sky",
+      "path": "Content/Textures/T_sky.uasset",
+      "source": "sky_texture_v001.png",
+      "size_px": [8192, 4096]
+    },
+    {
+      "kind": "texture",
+      "stage": "post_creation",
+      "name": "T_icon",
+      "path": "Content/Textures/T_icon.uasset",
+      "source": "icon_texture_v001.png",
+      "size_px": [1000, 1024]
+    }
+  ]
+}

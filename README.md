@@ -6,22 +6,77 @@ English | [日本語](README.ja.md)
 
 Checks one asset at the moment it is imported into Unreal Engine, stops the import when it breaks a rule, and explains why.
 
+![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](docs/images/examples.svg)
+
 ## Status
 
-Pre-alpha: repository foundation only; nothing usable yet.
-The package currently exposes only `__version__`.
+Pre-alpha. The checks, settings, messages and the command line work without Unreal Engine.
+**The part that runs inside Unreal Engine does not exist yet, so no import is stopped today.**
 
 **Nothing has been verified in Unreal Engine 5.4 or later.**
 The [design document](docs/design.md) lists what was only read in engine source or documentation.
 
-## Planned features
+## Try it without Unreal Engine
 
-- Seven checks: naming, scale, triangle count, LODs, collision, texture size, and material slots.
+Prerequisite: [uv](https://docs.astral.sh/uv/). The package is not on PyPI yet.
+
+```sh
+git clone https://github.com/nokgc333/pipeline-ue-import-validator
+cd pipeline-ue-import-validator
+uv sync
+uv run pipeline-ue-import-validator check-facts examples/violations.json --project examples
+```
+
+It judges the assets described in [examples/violations.json](examples/violations.json) and exits with 1.
+[examples/passing.json](examples/passing.json) has assets that pass.
+Set `PIPELINE_INIT_LANG=ja` for Japanese messages.
+
+## Checks
+
+| Rule | What it checks |
+|------|----------------|
+| UIV-N001 | The type prefix of the name, such as `SM_` |
+| UIV-N002 | Characters other than `A-Z a-z 0-9 _` in the name |
+| UIV-S001 | The longest edge of the bounding box, in centimeters |
+| UIV-P001 | The number of triangles |
+| UIV-L001 | The number of LODs |
+| UIV-C001 | Simple collision |
+| UIV-M001 | The number of material slots |
+| UIV-T001 | The longest edge of a texture |
+| UIV-T002 | Texture edges that are not a power of two (a warning by default) |
+| UIV-X002 | A rule that could not be decided after creation; it never counts as passed |
+
+## Settings
+
+Add a table to the `pipeline.toml` that [pipeline-init](https://github.com/nokgc333/pipeline-init) creates.
+A limit that is not set is not checked. The numbers are examples, not recommendations.
+
+```toml
+[tool.ue-import-validator]
+config_version = "1.0"
+
+[tool.ue-import-validator.static_mesh]
+max_triangles = 50000
+max_material_slots = 4
+
+[tool.ue-import-validator.texture]
+max_size = 4096
+```
+
+[examples/pipeline.toml](examples/pipeline.toml) shows more settings, such as exclusions and limits for one folder.
+
+| Command | Purpose |
+|---------|---------|
+| `pipeline-ue-import-validator config [PATH]` | Show the settings that apply |
+| `pipeline-ue-import-validator check-facts FILE [--project PATH]` | Judge the assets described in a JSON file |
+
+Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error.
+
+## Planned
+
 - Stop before creation: a source file with an error creates no assets.
 - Check after creation: remaining errors are reported on save and rejected on editor submission.
-- Clear messages: measured value, limit, and how to fix it, in English or Japanese.
-- Shared rules: limits come from the `pipeline.toml` created by [pipeline-init](https://github.com/nokgc333/pipeline-init).
-- Engine-independent core: the checks run and are tested without Unreal Engine.
+- Exceptions with an expiry date.
 
 ## Design
 
