@@ -1,0 +1,247 @@
+"""Explain findings in English or Japanese: what is wrong, the values and the remedy."""
+
+import ctypes
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+from .core.model import AssetFacts, Finding
+
+Language = Literal["en", "ja"]
+_MAX_TEXT = 100
+
+# Each entry holds the text and the remedy. Values are filled in by describe().
+_CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
+    "UIV-N001": {
+        "en": (
+            'The name is "{measured}", but it must be "{limit}" followed by more characters.',
+            'Use "{limit}" plus a name made of ASCII letters, digits and _.',
+        ),
+        "ja": (
+            "名前が「{measured}」です（「{limit}」の後に1文字以上が必要）。",
+            "「{limit}」に、半角英数字と_の名前を続けてください。",
+        ),
+    },
+    "UIV-N001 suggestion": {
+        "en": (
+            'The name is "{measured}", but it must be "{limit}" followed by more characters.',
+            'Rename it to "{suggestion}".',
+        ),
+        "ja": (
+            "名前が「{measured}」です（「{limit}」の後に1文字以上が必要）。",
+            "「{suggestion}」に変えてください。",
+        ),
+    },
+    "UIV-N002": {
+        "en": (
+            'The name contains "{measured}" (allowed characters: {limit}).',
+            "Rename it with the allowed characters only.",
+        ),
+        "ja": (
+            "名前に「{measured}」があります（使える文字: {limit}）。",
+            "使える文字だけの名前に変えてください。",
+        ),
+    },
+    "UIV-S001 small": {
+        "en": (
+            "The longest edge is {measured} cm (minimum {limit} cm).",
+            "Check the units and the export scale of the source file.",
+        ),
+        "ja": (
+            "最も長い辺が{measured} cmです（下限{limit} cm）。",
+            "元ファイルの単位と、書き出しの倍率を確かめてください。",
+        ),
+    },
+    "UIV-S001 large": {
+        "en": (
+            "The longest edge is {measured} cm (maximum {limit} cm).",
+            "Check the units and the export scale of the source file.",
+        ),
+        "ja": (
+            "最も長い辺が{measured} cmです（上限{limit} cm）。",
+            "元ファイルの単位と、書き出しの倍率を確かめてください。",
+        ),
+    },
+    "UIV-P001": {
+        "en": (
+            "It has {measured} triangles (maximum {limit}).",
+            "Reduce the source mesh, or ask your technical artist to review the limit.",
+        ),
+        "ja": (
+            "三角形が{measured}あります（上限{limit}）。",
+            "元のメッシュを減らすか、TAに上限の見直しを相談してください。",
+        ),
+    },
+    "UIV-P001 polygons": {
+        "en": (
+            "It has at least {measured} triangles (maximum {limit}).",
+            "Reduce the source mesh, or ask your technical artist to review the limit.",
+        ),
+        "ja": (
+            "三角形が{measured}以上あります（上限{limit}）。",
+            "元のメッシュを減らすか、TAに上限の見直しを相談してください。",
+        ),
+    },
+    "UIV-L001": {
+        "en": (
+            "The number of LODs is {measured} (minimum {limit}, including LOD0).",
+            "Add LODs to the source file, or generate them in Unreal Engine.",
+        ),
+        "ja": (
+            "LODが{measured}段です（LOD0を含めて{limit}段以上が必要）。",
+            "元ファイルにLODを足すか、Unreal Engineで作ってください。",
+        ),
+    },
+    "UIV-C001": {
+        "en": (
+            "The number of simple collision shapes is {measured} (minimum {limit}).",
+            "Add a simple collision shape to the source file or in Unreal Engine.",
+        ),
+        "ja": (
+            "単純なコリジョンの形が{measured}個です（{limit}個以上が必要）。",
+            "元ファイルかUnreal Engineで、単純なコリジョンの形を足してください。",
+        ),
+    },
+    "UIV-C001 complex": {
+        "en": (
+            "The render mesh is used as its collision (required: simple shapes).",
+            "Turn off complex-as-simple collision, and add a simple shape if there is none.",
+        ),
+        "ja": (
+            "描画用のメッシュを、そのままコリジョンに使っています（単純な形が必要）。",
+            "複雑な形を単純な形として使う設定を切り、単純な形が無ければ足してください。",
+        ),
+    },
+    "UIV-T001": {
+        "en": (
+            "The longest edge is {measured} px (maximum {limit} px).",
+            "Export the texture at a smaller size.",
+        ),
+        "ja": (
+            "最も長い辺が{measured} pxです（上限{limit} px）。",
+            "テクスチャを小さい寸法で書き出してください。",
+        ),
+    },
+    "UIV-T002": {
+        "en": (
+            "The size is {measured} px (each edge must be a power of two).",
+            "Export each edge at a power of two, such as 1024 or 2048 px.",
+        ),
+        "ja": (
+            "寸法が{measured} pxです（どちらの辺も2の累乗が必要）。",
+            "それぞれの辺を、1024や2048のような2の累乗で書き出してください。",
+        ),
+    },
+    "UIV-M001": {
+        "en": (
+            "The number of material slots is {measured} (maximum {limit}).",
+            "Merge materials in the source file, then import it again.",
+        ),
+        "ja": (
+            "マテリアルの枠が{measured}個あります（上限{limit}個）。",
+            "元ファイルでマテリアルをまとめてから、取り込み直してください。",
+        ),
+    },
+    "UIV-X002": {
+        "en": (
+            "{limit} could not be checked because the measurement is unavailable.",
+            "Import the asset again. If this repeats, ask your technical artist.",
+        ),
+        "ja": (
+            "測定値が取れないため、{limit}を判定できません。",
+            "取り込み直してください。繰り返すときは、TAに相談してください。",
+        ),
+    },
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Message:
+    """Hold one explained finding; both parts are single printable lines."""
+
+    text: str
+    remedy: str
+
+
+def _printable(text: str) -> str:
+    """Escape characters that could break a line, reorder text or fail to encode; cap length."""
+    shown = text if len(text) <= _MAX_TEXT else text[: _MAX_TEXT - 3] + "..."
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode("ascii")
+        for char in shown
+    )
+
+
+def _sizes(measured: float, limit: float) -> tuple[str, str]:
+    """Shorten two unequal numbers, but keep them distinct and within 0.1 percent."""
+    pair = (measured, limit)
+    if max(pair) < 1e15:
+        for digits in range(2, 10):
+            if all(abs(round(value, digits) - value) <= value * 1e-3 for value in pair):
+                shown = [f"{value:,.{digits}f}".rstrip("0").rstrip(".") for value in pair]
+                if shown[0] != shown[1]:
+                    return shown[0], shown[1]
+    exact = [f"{value:,}".removesuffix(".0") for value in pair]
+    return exact[0], exact[1]
+
+
+def _variant(finding: Finding, facts: AssetFacts) -> str:
+    """Return the suffix of the catalog key for rules that need more than one wording."""
+    match finding.rule_id:
+        case "UIV-N001" if finding.suggestion is not None:
+            return " suggestion"
+        case "UIV-C001" if finding.measured == "complex_as_simple":
+            return " complex"
+        case "UIV-P001" if finding.measured != facts.triangles:
+            return " polygons"
+    return ""
+
+
+def describe(finding: Finding, facts: AssetFacts, language: Language) -> Message:
+    """Explain a finding that was made from these facts."""
+    key = finding.rule_id + _variant(finding, facts)
+    measured, limit = finding.measured, finding.limit
+    if isinstance(measured, int | float) and isinstance(limit, int | float):
+        if finding.rule_id == "UIV-S001":
+            key += " small" if measured < limit else " large"
+            values = _sizes(measured, limit)
+        else:
+            values = (f"{measured:,}", f"{limit:,}")
+    elif finding.rule_id == "UIV-T002" and facts.size_px is not None:
+        values = (" x ".join(f"{edge:,}" for edge in facts.size_px), str(limit))
+    else:
+        values = (_printable(str(measured)), _printable(str(limit)))
+    text, remedy = _CATALOG[key][language]
+    parts = {
+        "measured": values[0],
+        "limit": values[1],
+        "suggestion": finding.suggestion or "",  # valid ASCII; a cut name would mislead
+    }
+    return Message(text.format(**parts), remedy.format(**parts))
+
+
+def format_line(finding: Finding, facts: AssetFacts, language: Language) -> str:
+    """Return one printable line that starts with ERROR or WARNING, the rule and the name."""
+    message = describe(finding, facts, language)
+    gap = " " if language == "en" else ""
+    head = f"{finding.severity.upper()} {finding.rule_id} {_printable(facts.name)}: "
+    return head + message.text + gap + message.remedy
+
+
+def _windows_language() -> int:
+    """Return the display language identifier of Windows, or 0 when it is unavailable."""
+    try:
+        return int(ctypes.__dict__["windll"].kernel32.GetUserDefaultUILanguage())
+    except Exception:
+        return 0
+
+
+def resolve_language(environ: Mapping[str, str], platform: str = sys.platform) -> Language:
+    """Choose the language by the same order as pipeline-init, whose helper is not public."""
+    for name in ("PIPELINE_INIT_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+        if value := environ.get(name, ""):
+            code = value.lower().split(".")[0].split("@")[0].replace("-", "_").split("_")[0]
+            return "ja" if code in ("ja", "japanese") else "en"
+    japanese = platform == "win32" and _windows_language() & 0x3FF == 0x11
+    return "ja" if japanese else "en"
