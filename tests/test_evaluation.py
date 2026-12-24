@@ -1,0 +1,224 @@
+"""Judge whole assets with settings read from real project files."""
+
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+from pipeline_init.config.project import ConfigError
+
+from pipeline_ue_import_validator.core import AssetFacts, AssetKind, Outcome, Severity, Stage
+from pipeline_ue_import_validator.evaluation import Configuration, evaluate, load_configuration
+from pipeline_ue_import_validator.settings import SettingsError
+
+HEADER = """
+[pipeline]
+schema_version = "1.0"
+[project]
+name = "sample"
+ruleset = "custom"
+ruleset_version = "0.4.0"
+ruleset_file = "rules.toml"
+"""
+TOOL = '[tool.ue-import-validator]\nconfig_version = "1.0"\n'
+LIMITS = """
+[tool.ue-import-validator.static_mesh]
+max_triangles = 100
+min_lods = 2
+require_collision = true
+max_material_slots = 1
+max_size_cm = 10
+[tool.ue-import-validator.texture]
+max_size = 64
+power_of_two = true
+"""
+NAMING = "[tool.ue-import-validator.naming]\n"
+UNREAL = {
+    "format": "pipeline-init-unreal",
+    "version": "1.0",
+    "content_root": "Content",
+    "asset_prefixes": {"static_mesh": "SM_", "texture": "T_"},
+}
+Configure = Callable[..., Configuration]
+GOOD_MESH = AssetFacts(
+    kind=AssetKind.STATIC_MESH,
+    stage=Stage.POST_CREATION,
+    name="SM_tree",
+    path="Content/Props/SM_tree.uasset",
+    size_cm=(1.0, 2.0, 3.0),
+    triangles=100,
+    lods=2,
+    simple_collisions=1,
+    complex_as_simple=False,
+    material_slots=1,
+)
+BAD_MESH = replace(
+    GOOD_MESH,
+    name="tree-",
+    path="Content/Props/tree-.uasset",
+    size_cm=(1.0, 2.0, 30.0),
+    triangles=101,
+    lods=1,
+    simple_collisions=0,
+    material_slots=2,
+)
+MESH_RULES = ["UIV-C001", "UIV-L001", "UIV-M001", "UIV-N001", "UIV-N002", "UIV-P001", "UIV-S001"]
+
+
+def ids(verdict_findings: tuple[object, ...]) -> list[str]:
+    return [getattr(finding, "rule_id", "") for finding in verdict_findings]
+
+
+@pytest.fixture
+def configure(tmp_path: Path) -> Configure:
+    def build(tool: str = "", rules: str | None = None) -> Configuration:
+        bundled = files("pipeline_init").joinpath("rulesets/game-ue.toml")
+        text = bundled.read_text(encoding="utf-8").replace('name = "game-ue"', 'name = "custom"')
+        (tmp_path / "rules.toml").write_text(rules or text, encoding="utf-8")
+        (tmp_path / "pipeline.toml").write_text(HEADER + TOOL + tool, encoding="utf-8")
+        (tmp_path / "Config").mkdir(exist_ok=True)
+        unreal = tmp_path / "Config" / "pipeline-init-unreal.json"
+        unreal.write_text(json.dumps(UNREAL), encoding="utf-8")
+        configuration = load_configuration(tmp_path)
+        assert configuration is not None
+        return configuration
+
+    return build
+
+
+def test_all_rules_run_and_equality_passes(configure: Configure) -> None:
+    configuration = configure(LIMITS + NAMING)
+    good = evaluate(GOOD_MESH, configuration)
+    assert (good.findings, good.undetermined, good.outcome) == ((), (), Outcome.PASS)
+    bad = evaluate(BAD_MESH, configuration)
+    assert ids(bad.findings) == MESH_RULES
+    assert (bad.undetermined, bad.outcome) == ((), Outcome.BLOCK)
+
+    texture = AssetFacts(
+        kind=AssetKind.TEXTURE,
+        stage=Stage.PRE_CREATION,
+        name="T_bark",
+        path="Content/T_bark.uasset",
+        size_px=(65, 64),
+    )
+    verdict = evaluate(texture, configuration)
+    assert [(finding.rule_id, finding.severity) for finding in verdict.findings] == [
+        ("UIV-T001", Severity.ERROR),
+        ("UIV-T002", Severity.WARNING),
+    ]
+
+
+def test_nothing_is_checked_until_it_is_configured(configure: Configure) -> None:
+    for facts in (BAD_MESH, replace(BAD_MESH, triangles=None, size_cm=None)):
+        verdict = evaluate(facts, configure())
+        assert (verdict.findings, verdict.undetermined) == ((), ())
+    named = evaluate(BAD_MESH, configure(NAMING))
+    assert ids(named.findings) == ["UIV-N001", "UIV-N002"]
+    limited = evaluate(BAD_MESH, configure(LIMITS))
+    assert ids(limited.findings) == [rule for rule in MESH_RULES if "-N" not in rule]
+    material = replace(BAD_MESH, kind=AssetKind.MATERIAL)
+    assert evaluate(material, configure(LIMITS + NAMING)).outcome is Outcome.PASS
+
+
+@pytest.mark.parametrize(
+    ("source", "suggestion"),
+    [
+        ("D:/work/oak_model_v003.fbx", "SM_oak"),
+        ("oak_model_v003.fbx", "SM_oak"),
+        ("D:/work/Oak final.fbx", "SM_tree"),
+        ("", "SM_tree"),
+        ("D:/work/\udc82_model_v003.fbx", "SM_tree"),
+        ("D:/work/\0.fbx", "SM_tree"),
+        (None, "SM_tree"),
+    ],
+)
+def test_suggestion_prefers_the_asset_token_of_the_source_name(
+    configure: Configure, source: str | None, suggestion: str
+) -> None:
+    facts = replace(GOOD_MESH, name="tree", source=source)
+    (finding,) = evaluate(facts, configure(NAMING)).findings
+    assert (finding.rule_id, finding.suggestion) == ("UIV-N001", suggestion)
+
+
+@pytest.mark.parametrize("change", [("file = ", "other = "), ("{asset}", "{name}")])
+def test_rulesets_without_a_usable_template_fall_back(
+    configure: Configure, change: tuple[str, str]
+) -> None:
+    bundled = files("pipeline_init").joinpath("rulesets/game-ue.toml").read_text(encoding="utf-8")
+    rules = bundled.replace('name = "game-ue"', 'name = "custom"').replace(*change)
+    rules = rules.replace("[tokens.asset]", "[tokens.name]") if "{name}" in rules else rules
+    facts = replace(GOOD_MESH, name="tree", source="oak_model_v003.fbx")
+    (finding,) = evaluate(facts, configure(NAMING, rules)).findings
+    assert finding.suggestion == "SM_tree"
+
+
+UNKNOWN = replace(GOOD_MESH, size_cm=None, lods=None, triangles=99)
+
+
+def test_unknown_before_creation_is_deferred(configure: Configure) -> None:
+    verdict = evaluate(replace(UNKNOWN, stage=Stage.PRE_CREATION), configure(LIMITS))
+    assert (verdict.findings, verdict.undetermined) == ((), ("UIV-L001", "UIV-S001"))
+    assert verdict.outcome is Outcome.UNDETERMINED
+
+
+@pytest.mark.parametrize(
+    ("option", "severity", "outcome"),
+    [
+        ("", Severity.ERROR, Outcome.BLOCK),
+        ('on_unknown = "error"\n', Severity.ERROR, Outcome.BLOCK),
+        ('on_unknown = "warning"\n', Severity.WARNING, Outcome.UNDETERMINED),
+    ],
+)
+def test_unknown_after_creation_is_reported_and_never_passes(
+    configure: Configure, option: str, severity: Severity, outcome: Outcome
+) -> None:
+    verdict = evaluate(UNKNOWN, configure(option + LIMITS))
+    assert [
+        (finding.rule_id, finding.severity, finding.path, finding.measured, finding.limit)
+        for finding in verdict.findings
+    ] == [
+        ("UIV-X002", severity, UNKNOWN.path, None, "UIV-L001"),
+        ("UIV-X002", severity, UNKNOWN.path, None, "UIV-S001"),
+    ]
+    assert (verdict.undetermined, verdict.outcome) == (("UIV-L001", "UIV-S001"), outcome)
+
+
+def test_severities_overrides_and_exclusions_apply(configure: Configure) -> None:
+    severities = '[tool.ue-import-validator.severity]\n"UIV-P001" = "warning"\n'
+    override = (
+        '[[tool.ue-import-validator.overrides]]\npath = "Content/Props/**"\n'
+        "[tool.ue-import-validator.overrides.static_mesh]\n"
+    )
+    facts = replace(GOOD_MESH, triangles=101)
+    (warned,) = evaluate(facts, configure(LIMITS + severities)).findings
+    assert (warned.rule_id, warned.severity) == ("UIV-P001", Severity.WARNING)
+    raised = configure(LIMITS + override + "max_triangles = 101\n")
+    assert evaluate(facts, raised).outcome is Outcome.PASS
+    assert evaluate(replace(facts, path="Content/x.uasset"), raised).outcome is Outcome.BLOCK
+
+    conflict = LIMITS + override + "min_size_cm = 11\n"
+    with pytest.raises(SettingsError, match="min_size_cm"):
+        evaluate(facts, configure(conflict))
+    excluded = configure('exclude = ["Content/Props/**"]\n' + conflict)
+    assert evaluate(BAD_MESH, excluded).outcome is Outcome.PASS
+
+
+def test_loading_needs_every_file_but_only_with_a_tool_table(
+    configure: Configure, tmp_path: Path
+) -> None:
+    configure()
+    nested = tmp_path / "Content" / "Props"
+    nested.mkdir(parents=True)
+    found = load_configuration(nested)
+    assert found is not None and found.project.root == tmp_path.resolve()
+
+    (tmp_path / "Config" / "pipeline-init-unreal.json").unlink()
+    with pytest.raises(SettingsError, match="add-missing"):
+        load_configuration(tmp_path)
+    (tmp_path / "pipeline.toml").write_text(HEADER, encoding="utf-8")
+    assert load_configuration(tmp_path) is None
+    (tmp_path / "pipeline.toml").write_text("[", encoding="utf-8")
+    with pytest.raises(ConfigError):
+        load_configuration(tmp_path)

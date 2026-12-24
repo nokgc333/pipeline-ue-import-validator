@@ -141,6 +141,8 @@ If the Nanite state is unknown, the LOD check is undetermined.
 - **Undetermined / RULE-003:** never treat missing facts as pass. Defer pre-creation unknowns.
   If still unknown afterward, apply `on_unknown`, default `error`, alternatively `warning`.
   Verdict composition is error first, then undetermined, otherwise pass.
+  After creation, each undecided rule adds one UIV-X002 that names the rule. The rule also stays
+  undecided, so a warning never turns the result into a pass.
 - **Opt-in / RULE-004:** absent limits mean no check. Naming requires its own table.
   Without the tool table, perform no checks or name assignment; self-diagnosis must disclose this.
 - **Fail-closed / RULE-005:** configuration and internal errors must stop import and explain why.
