@@ -30,7 +30,7 @@ _RULES = {
     for rule in ("N001", "N002", "S001", "P001", "L001", "C001", "T001", "T002", "M001", "X001")
 }
 _ROOT_KEYS = {"config_version", "on_unknown", "exclude", "severity", "naming", "overrides"}
-_BASE = "tool.ue-import-validator"
+BASE = "tool.ue-import-validator"
 _ABSENT = object()
 _MAX_INTEGER = 2**63 - 1  # TOML guarantees 64-bit integers; larger ones break floats and messages
 
@@ -49,8 +49,12 @@ class Override:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
-    """Hold validated immutable settings; absent limits remain unconfigured."""
+    """Hold validated immutable settings; absent limits remain unconfigured.
 
+    source is the configuration file path, so that later errors can name it.
+    """
+
+    source: str
     on_unknown: Severity = Severity.ERROR
     exclude: tuple[str, ...] = ()
     severity: Mapping[str, Severity] = field(default_factory=lambda: MappingProxyType({}))
@@ -158,9 +162,9 @@ def load_settings(project: Project) -> Settings | None:
     if raw is _ABSENT:
         return None
     reader = _Reader(str(project.root / "pipeline.toml"))
-    table = reader.table(raw, _BASE)
+    table = reader.table(raw, BASE)
     version = table.get("config_version")
-    key = f"{_BASE}.config_version"
+    key = f"{BASE}.config_version"
     if not isinstance(version, str) or re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}", version) is None:
         reader.fail(key, "expected config_version as an ASCII major.minor string")
     major, minor = map(int, version.split("."))
@@ -172,19 +176,19 @@ def load_settings(project: Project) -> Settings | None:
             ConfigWarning,
             stacklevel=2,
         )
-    reader.table(table, _BASE, _ROOT_KEYS | _FIELDS.keys())
-    severity = reader.table(table.get("severity", {}), f"{_BASE}.severity", _RULES | {"UIV-X002"})
+    reader.table(table, BASE, _ROOT_KEYS | _FIELDS.keys())
+    severity = reader.table(table.get("severity", {}), f"{BASE}.severity", _RULES | {"UIV-X002"})
     if "UIV-X002" in severity:
-        reader.fail(f"{_BASE}.severity.UIV-X002", "expected on_unknown to configure UIV-X002")
+        reader.fail(f"{BASE}.severity.UIV-X002", "expected on_unknown to configure UIV-X002")
     naming = None
     if "naming" in table:
-        naming_table = reader.table(table["naming"], f"{_BASE}.naming", {"new_asset"})
+        naming_table = reader.table(table["naming"], f"{BASE}.naming", {"new_asset"})
         naming = naming_table.get("new_asset", "assign")
         if not isinstance(naming, str) or naming not in ("assign", "check"):
-            reader.fail(f"{_BASE}.naming.new_asset", "expected assign or check")
+            reader.fail(f"{BASE}.naming.new_asset", "expected assign or check")
     overrides = []
-    for index, value in enumerate(reader.array(table.get("overrides", ()), f"{_BASE}.overrides")):
-        location = f"{_BASE}.overrides[{index}]"
+    for index, value in enumerate(reader.array(table.get("overrides", ()), f"{BASE}.overrides")):
+        location = f"{BASE}.overrides[{index}]"
         entry = reader.table(value, location, {"path", *_FIELDS})
         overrides.append(
             Override(
@@ -192,17 +196,18 @@ def load_settings(project: Project) -> Settings | None:
                 limits=reader.limits(entry, location),
             )
         )
-    exclude = reader.array(table.get("exclude", ()), f"{_BASE}.exclude")
+    exclude = reader.array(table.get("exclude", ()), f"{BASE}.exclude")
     severities = {
-        name: reader.severity(value, f"{_BASE}.severity.{name}") for name, value in severity.items()
+        name: reader.severity(value, f"{BASE}.severity.{name}") for name, value in severity.items()
     }
     return Settings(
-        on_unknown=reader.severity(table.get("on_unknown", "error"), f"{_BASE}.on_unknown"),
+        source=reader.source,
+        on_unknown=reader.severity(table.get("on_unknown", "error"), f"{BASE}.on_unknown"),
         exclude=tuple(
-            reader.path(value, f"{_BASE}.exclude[{index}]") for index, value in enumerate(exclude)
+            reader.path(value, f"{BASE}.exclude[{index}]") for index, value in enumerate(exclude)
         ),
         severity=MappingProxyType(severities),
         new_asset=cast(Literal["assign", "check"] | None, naming),
-        limits=reader.limits(table, _BASE),
+        limits=reader.limits(table, BASE),
         overrides=tuple(overrides),
     )
