@@ -42,6 +42,11 @@ def _read(node: Any, function: str) -> Any:
     return method()
 
 
+def base_name(filename: str) -> str:
+    """Return the last part of a Windows or POSIX path."""
+    return filename.replace("\\", "/").rpartition("/")[2]
+
+
 def _polygons(container: Any, factory: Any) -> int | None:
     """Add up the known polygon counts of LOD0, before the engine changes the mesh.
 
@@ -61,7 +66,7 @@ def _polygons(container: Any, factory: Any) -> int | None:
     return sum(known) if known else None
 
 
-def _asset_path(base: str, sub_path: str | None, name: str) -> str:
+def asset_path(base: str, sub_path: str | None, name: str) -> str:
     """Convert a content folder such as ``/Game/Props`` to a project-relative asset path.
 
     A plugin is assumed to be directly under Plugins, because its real folder is not known here.
@@ -86,7 +91,7 @@ def collect_facts(
             found.append((node, kind))
     kinds = [kind for _, kind in found]
     # With several sources, nothing tells which of them an asset comes from.
-    source = files[0].replace("\\", "/").rpartition("/")[2] if len(files) == 1 else None
+    source = base_name(files[0]) if len(files) == 1 else None
     for node, kind in found:
         name = node.get_asset_name()
         prefix = configuration.unreal.prefixes.get(kind)
@@ -100,7 +105,7 @@ def collect_facts(
             kind=kind,
             stage=Stage.PRE_CREATION,
             name=name,
-            path=_asset_path(base_path, node.get_custom_sub_path(), name),
+            path=asset_path(base_path, node.get_custom_sub_path(), name),
             source=source,
             polygons=_polygons(container, node) if mesh else None,
             material_slots=(

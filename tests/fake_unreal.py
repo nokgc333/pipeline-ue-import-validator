@@ -5,9 +5,183 @@ evidence of engine behavior: correct it when a real engine turns out to behave d
 """
 
 from collections.abc import Callable
+from enum import Enum
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+
+
+class Vector:
+    def __init__(self, x: float, y: float, z: float) -> None:
+        self.x, self.y, self.z = x, y, z
+
+
+class Box:
+    def __init__(self, low: Vector, high: Vector) -> None:
+        self.min, self.max = low, high
+
+
+class BoxSphereBounds:
+    def __init__(self, extent: Vector) -> None:
+        self.box_extent = extent  # half of the size
+
+
+class AssetImportData:
+    def __init__(self, filename: str) -> None:
+        self.filename = filename
+
+    def get_first_filename(self) -> str:
+        return self.filename
+
+
+class Object:
+    """An asset; properties and registry tags are set by each test."""
+
+    def __init__(self, path: str, **values: Any) -> None:
+        self.path, self.values = path, values
+        self.tags: dict[str, str] = values.pop("tags", {})
+
+    def get_path_name(self) -> str:
+        return f"{self.path}.{self.path.rpartition('/')[2]}"
+
+    def get_editor_property(self, name: str) -> Any:
+        if name not in self.values:
+            raise Exception(f"Failed to find property '{name}'")
+        return self.values[name]
+
+
+class StaticMesh(Object):
+    def get_bounding_box(self) -> Box:
+        size = self.values["size"]
+        return Box(Vector(0, 0, 0), Vector(*size))
+
+    def get_num_triangles(self, lod_index: int) -> int:
+        return int(self.values["triangles"][lod_index])
+
+    def get_num_lods(self) -> int:
+        return len(self.values["triangles"])
+
+
+class SkeletalMesh(Object):
+    def get_imported_bounds(self) -> BoxSphereBounds:
+        return BoxSphereBounds(Vector(*(edge / 2 for edge in self.values["size"])))
+
+
+class Texture2D(Object): ...
+
+
+class TextureLightProfile(Texture2D): ...
+
+
+class Material(Object): ...
+
+
+class MaterialInstanceConstant(Object): ...
+
+
+class AssetData:
+    def __init__(self, asset: Object) -> None:
+        self.asset = asset
+
+    def get_tag_value(self, tag_name: str) -> str | None:
+        return self.asset.tags.get(tag_name)
+
+
+class AssetRegistryHelpers:
+    @staticmethod
+    def create_asset_data(asset: Object) -> AssetData:
+        return AssetData(asset)
+
+
+class CollisionTraceFlag(Enum):
+    CTF_USE_DEFAULT = 0
+    CTF_USE_COMPLEX_AS_SIMPLE = 3
+
+
+class MeshNaniteSettings:
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+
+
+class StaticMeshEditorSubsystem:
+    def get_simple_collision_count(self, static_mesh: StaticMesh) -> int:
+        return int(static_mesh.values.get("simple", 0))
+
+    def get_convex_collision_count(self, static_mesh: StaticMesh) -> int:
+        return int(static_mesh.values.get("convex", 0))
+
+    def get_collision_complexity(self, static_mesh: StaticMesh) -> CollisionTraceFlag:
+        flag = static_mesh.values.get("complexity", CollisionTraceFlag.CTF_USE_DEFAULT)
+        assert isinstance(flag, CollisionTraceFlag)
+        return flag
+
+    def get_nanite_settings(self, static_mesh: StaticMesh) -> MeshNaniteSettings:
+        return MeshNaniteSettings(bool(static_mesh.values.get("nanite", False)))
+
+
+class SkeletalMeshEditorSubsystem:
+    @staticmethod
+    def get_lod_count(skeletal_mesh: SkeletalMesh) -> int:
+        return int(skeletal_mesh.values["lods"])
+
+
+class Delegate:
+    def __init__(self) -> None:
+        self.callables: list[Callable[..., None]] = []
+
+    def add_callable_unique(self, function: Callable[..., None]) -> None:
+        if function not in self.callables:
+            self.callables.append(function)
+
+
+class ImportSubsystem:
+    def __init__(self) -> None:
+        self.on_asset_post_import = Delegate()
+
+
+class DataValidationResult(Enum):
+    INVALID = 0
+    VALID = 1
+    NOT_VALIDATED = 2
+
+
+class EditorValidatorBase:
+    def __init__(self) -> None:
+        self.result = DataValidationResult.NOT_VALIDATED
+        self.messages: list[tuple[str, str]] = []
+
+    def asset_passes(self, asset: Object) -> None:
+        self.result = DataValidationResult.VALID
+
+    def asset_fails(self, asset: Object, message: str) -> None:
+        self.result = DataValidationResult.INVALID
+        self.messages.append(("error", message))
+
+    def asset_warning(self, asset: Object, message: str) -> None:
+        self.messages.append(("warning", message))
+
+    def get_validation_result(self) -> DataValidationResult:
+        return self.result
+
+
+class EditorValidatorSubsystem:
+    def __init__(self) -> None:
+        self.validators: dict[str, Any] = {}
+
+    def add_validator(self, validator: Any) -> None:
+        self.validators[type(validator).__name__] = validator
+
+    def validate(self, asset: Object) -> tuple[DataValidationResult, list[tuple[str, str]]]:
+        """Run the validators as UE 5.1 does, including its check for a set state."""
+        result, messages = DataValidationResult.NOT_VALIDATED, []
+        for validator in self.validators.values():
+            if validator.k2_can_validate_asset(asset):
+                EditorValidatorBase.__init__(validator)
+                result = validator.k2_validate_loaded_asset(asset)
+                assert validator.result is not DataValidationResult.NOT_VALIDATED
+                assert result is validator.result
+                messages += validator.messages
+        return result, messages
 
 
 class InterchangeBaseNode:
@@ -140,8 +314,12 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     module = ModuleType("unreal")
     log: list[tuple[str, str]] = []
     for name, value in globals().items():
-        if name.startswith("Interchange"):
+        if isinstance(value, type) and value.__module__ == __name__:
             setattr(module, name, value)
+    subsystems = {
+        each: each()
+        for each in (StaticMeshEditorSubsystem, ImportSubsystem, EditorValidatorSubsystem)
+    }
     functions = {
         # The engine returns a path that is relative to its own folder.
         "project_dir": staticmethod(lambda: "../../project/"),
@@ -151,6 +329,7 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     }
     paths = type("Paths", (), functions)
     entries: dict[str, object] = {"Paths": paths, "uclass": _same, "ufunction": _same}
+    entries["get_editor_subsystem"] = subsystems.get
     for level in ("log", "log_warning", "log_error"):
         entries[level] = lambda text, level=level: log.append((level, text))
     for name, value in entries.items():

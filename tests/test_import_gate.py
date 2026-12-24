@@ -1,38 +1,24 @@
 """Stop imports in a fake Unreal Engine. Real engine behavior is not verified by these tests."""
 
 import json
-import shutil
 import struct
 import sys
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 
 import fake_unreal as fake
 
-EXAMPLES = Path(__file__).parents[1] / "examples"
 Import = Callable[..., list[tuple[str, str]]]
 
 
 @pytest.fixture
-def project(tmp_path: Path) -> Path:
-    shutil.copytree(EXAMPLES / "Config", tmp_path / "Config")
-    shutil.copy(EXAMPLES / "pipeline.toml", tmp_path)
-    return tmp_path
-
-
-@pytest.fixture
-def run(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Import]:
-    module, log = fake.make_module(project)
-    monkeypatch.setitem(sys.modules, "unreal", module)
-    monkeypatch.setenv("PIPELINE_INIT_LANG", "en")
-    monkeypatch.delenv("PIPELINE_UE_IMPORT_VALIDATOR_DISABLE", raising=False)
-    adapter = "pipeline_ue_import_validator.unreal_adapter"
-    for name in [name for name in sys.modules if name.startswith(adapter)]:
-        monkeypatch.delitem(sys.modules, name)
+def run(engine: tuple[ModuleType, list[tuple[str, str]]]) -> Import:
+    _, log = engine
 
     def call(container: Any, *files: str, folder: str = "/Game/Props") -> list[tuple[str, str]]:
         from pipeline_ue_import_validator.unreal_adapter.pipeline import ImportValidatorPipeline
@@ -42,9 +28,7 @@ def run(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Import]:
         ImportValidatorPipeline().scripted_execute_pipeline(container, sources, folder)
         return list(log)
 
-    yield call
-    for name in [name for name in sys.modules if name.startswith(adapter)]:
-        del sys.modules[name]
+    return call
 
 
 def mesh(

@@ -275,6 +275,20 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 - says so when a node cannot be disabled, instead of claiming that the import was stopped;
 - writes to the Output Log and the report. The editor notification of FR-011 is not implemented yet.
 
+After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/startup.py`):
+
+- `on_asset_post_import` also covers Interchange imports and reimports (UE 5.1 `ImportSubsystem.cpp`). It receives no
+  asset after a failed import. A reimport outside Interchange may not send it; Data Validation then finds violations;
+- measures LOD0 triangles, LODs, simple collision shapes, material slots and the bounding box. Texture sizes and
+  skeletal mesh triangles come from the asset registry tags `Dimensions` (source size) and `Triangles`;
+- with Nanite, counts `NaniteTriangles`, because the ordinary count belongs to the reduced fallback mesh.
+  The LOD check does not yet skip Nanite meshes (FR-015);
+- a measurement that failed becomes UIV-X002. Zero triangles, zero LODs and negative counts are failures, not values;
+- writes one report for each asset with findings, because the notification arrives for each asset separately;
+- Data Validation measures again every time, fails on errors and on problems with the check itself, and does not
+  claim to have validated assets without rules;
+- `register()` must run when the editor starts. The installation steps are settled on a real engine.
+
 Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
