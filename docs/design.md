@@ -262,8 +262,12 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 
 - reads the name, material slots and source polygons of LOD0, and the size of a directly imported PNG or TGA.
   Bounding boxes, collisions and LOD counts can still change, so they stay unknown until after creation;
-- judges the name and path that assignment will give. Until assignment is added, the check after creation reports
-  a name that is still wrong;
+- does not judge names yet. The pipeline is not told whether it is a reimport, and a reimport keeps the name of
+  the existing asset (UE 5.1 `InterchangeTaskCreateAsset.cpp`). The check after creation judges the final name;
+- matches overrides, exclusions and exceptions against the name that a new asset should get. On a reimport of an
+  asset with another name, a pattern for that exact name does not match;
+- counts source polygons. The engine may drop zero-area polygons, so a mesh just above the limit can be stopped
+  although its final triangle count would pass;
 - does not judge cube, volume and light profile textures, or assets that a pipeline already disabled;
 - assumes that a plugin is directly under `Plugins`, because the pipeline receives only its mount name;
 - leaves values that depend on the source file unknown when one import has several source files;
@@ -271,7 +275,7 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 - says so when a node cannot be disabled, instead of claiming that the import was stopped;
 - writes to the Output Log and the report. The editor notification of FR-011 is not implemented yet.
 
-`scripted_execute_pipeline` does not say whether it is a reimport. Assignment must find another way.
+Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
 

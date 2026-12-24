@@ -33,6 +33,8 @@ def _kind(node: Any) -> AssetKind | None:
 
 def _read(node: Any, function: str) -> Any:
     """Call a function that measures something; without it, the value is only unknown."""
+    if node is None:
+        return None
     method = getattr(node, function, None)
     if method is None:
         unreal.log_warning(f"{type(node).__name__}.{function} is missing in this engine version")
@@ -41,7 +43,10 @@ def _read(node: Any, function: str) -> Any:
 
 
 def _polygons(container: Any, factory: Any) -> int | None:
-    """Add up the known polygon counts of LOD0, so the result is never too high."""
+    """Add up the known polygon counts of LOD0, before the engine changes the mesh.
+
+    Polygons have one or more triangles each, but the engine may drop zero-area ones.
+    """
     lods = _read(factory, "get_lod_data_unique_ids")
     if not lods:
         return None

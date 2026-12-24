@@ -149,18 +149,18 @@ def test_exceptions_use_the_name_that_the_asset_should_get(run: Import) -> None:
     assert enabled_after(run, other, "D:/work/pillar_model_v001.fbx") == {False}
 
 
-def test_names_are_judged_as_they_will_be_assigned(run: Import, project: Path) -> None:
-    def named(name: str) -> Any:
-        return fake.InterchangeBaseNodeContainer(*mesh(name=name))
-
-    assert enabled_after(run, named("tree")) == {True}  # it will become SM_rock
-    bad = named("tree-1")
-    assert "UIV-N002 SM_tree-1" in run(bad, "tree-1.fbx")[1][1]
-    assert enabled(bad) == {False}
+@pytest.mark.parametrize("mode", ["assign", "check"])
+def test_names_are_left_to_the_check_after_creation(run: Import, project: Path, mode: str) -> None:
+    # A reimport keeps the name of the existing asset, which is not known at this point.
     toml = project / "pipeline.toml"
     text = toml.read_text(encoding="utf-8")
-    toml.write_text(text.replace('"assign"', '"check"'), encoding="utf-8")
-    assert "UIV-N001 tree" in run(named("tree"))[1][1]
+    toml.write_text(text.replace('"assign"', f'"{mode}"'), encoding="utf-8")
+    for name in ("rock", "rock-1"):
+        container = fake.InterchangeBaseNodeContainer(*mesh(name=name))
+        assert run(container, f"{name}.fbx") == []
+        assert enabled(container) == {True}
+    both = run(fake.InterchangeBaseNodeContainer(*mesh(82_000, "rock-1")), "rock-1.fbx")
+    assert ["UIV-P001" in line for _, line in both] == [False, True]
 
 
 def test_texture_size_comes_from_the_source_file(run: Import, tmp_path: Path) -> None:
@@ -201,6 +201,9 @@ def test_missing_engine_functions_leave_a_measurement_unknown(
     log = run(container)
     assert enabled(container) == {True}
     assert log[0][0] == "log_warning" and "get_custom_polygon_count" in log[0][1]
+    nodes = mesh(82_000)
+    nodes[0].lods = ["gone"]
+    assert run(fake.InterchangeBaseNodeContainer(*nodes)) == []
 
 
 def test_configuration_errors_stop_the_import(run: Import, project: Path) -> None:
@@ -216,15 +219,22 @@ def test_configuration_errors_stop_the_import(run: Import, project: Path) -> Non
     assert enabled_after(run, container) == {False}
 
 
-def test_settings_of_a_parent_folder_are_refused(run: Import, project: Path) -> None:
-    module = sys.modules["unreal"]
+@pytest.mark.parametrize("with_table", [True, False])
+def test_settings_of_a_parent_folder_are_refused(
+    run: Import, project: Path, with_table: bool
+) -> None:
+    toml = project / "pipeline.toml"
+    text = toml.read_text(encoding="utf-8")
+    if not with_table:
+        toml.write_text(text[: text.index("# Every number")], encoding="utf-8")
+    module: Any = sys.modules["unreal"]
     game = project / "Game"
     game.mkdir()
     module.Paths.convert_relative_path_to_full = staticmethod(lambda path: f"{game}/")
     container = fake.InterchangeBaseNodeContainer(*mesh())
     log = run(container)
     assert enabled(container) == {False}
-    assert "pipeline.toml" in log[1][1] and str(game.name) in log[1][1]
+    assert "pipeline.toml" in log[1][1] and game.name in log[1][1]
 
 
 def test_settings_are_read_again_and_no_tool_table_checks_nothing(

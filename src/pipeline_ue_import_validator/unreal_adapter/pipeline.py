@@ -49,17 +49,14 @@ class ImportValidatorPipeline(unreal.InterchangePythonPipelineBase):
 def _check(container: Any, files: list[str], base_path: str, language: Language) -> None:
     """Judge every asset of one source file and stop all of them on any error."""
     root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+    if not (root / "pipeline.toml").is_file():
+        # The search would go on in the parents, whose patterns do not match the asset paths.
+        raise SettingsError("pipeline.toml", str(root), "the Unreal project folder must have it")
     configuration = load_configuration(root)
     if configuration is None:
         return
-    if not root.samefile(configuration.project.root):  # asset paths would not match its patterns
-        raise SettingsError(
-            "pipeline.toml",
-            str(configuration.project.root),
-            f"the file must be in the Unreal project folder {root}",
-        )
     results = [
-        (facts, evaluate(facts, configuration))
+        (facts, _without_names(evaluate(facts, configuration)))
         for facts in collect_facts(container, files, base_path, configuration)
     ]
     if any(verdict.outcome is Outcome.BLOCK for _, verdict in results):
@@ -71,6 +68,15 @@ def _check(container: Any, files: list[str], base_path: str, language: Language)
             log(format_line(finding, facts, language))
     if any(verdict.findings for _, verdict in results):
         _record(configuration, results, language)
+
+
+def _without_names(verdict: Verdict) -> Verdict:
+    """Leave names undecided: a reimport keeps the name of the existing asset, not this one."""
+    names = {"UIV-N001", "UIV-N002"}
+    return Verdict(
+        tuple(finding for finding in verdict.findings if finding.rule_id not in names),
+        (*verdict.undetermined, *(f.rule_id for f in verdict.findings if f.rule_id in names)),
+    )
 
 
 def _stop(container: Any, files: list[str], language: Language) -> None:
