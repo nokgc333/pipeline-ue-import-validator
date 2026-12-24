@@ -244,5 +244,6 @@ def test_judging_and_loading_stay_within_their_time_limits(
             times.append(perf_counter() - start)
         return min(times) * 1000
 
-    assert fastest(lambda: evaluate(BAD_MESH, configuration), 50) <= 10  # NFR-001
+    facts = replace(BAD_MESH, source="tree_model_v003.fbx")  # the slowest path parses this name
+    assert fastest(lambda: evaluate(facts, configuration), 50) <= 10  # NFR-001
     assert fastest(lambda: load_configuration(tmp_path), 5) <= 100  # NFR-002

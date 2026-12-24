@@ -1,7 +1,7 @@
 [project]
 name = "pipeline-ue-import-validator"
 version = "0.1.0"
-description = "Validates one asset at Unreal Engine import time: naming, scale, triangles, LODs, collision, texture size and material slots."
+description = "Checks Unreal Engine assets against shared project limits: naming, scale, triangles, LODs, collision, texture size and material slots. Command line only for now."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
