@@ -270,6 +270,7 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
   In a real reimport, UE 5.1 restores the name of the existing asset (`InterchangeTaskCreateAsset.cpp`);
 - never assigns the name of an existing asset, unless that asset certainly comes from the very same file. Paths
   relative to the source folder of the editor preferences, and files in plugins, cannot be compared;
+- does not assign a name with characters that the engine replaces with `_`, and compares names as the engine writes them;
 - stops a new import with UIV-N001 when the assigned name belongs to another asset, or when another asset of the import
   has or would get it. Assets of kinds without rules are not compared. A reimport with an unrelated new file
   can be stopped this way;

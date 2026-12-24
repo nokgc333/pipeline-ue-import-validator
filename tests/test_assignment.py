@@ -276,3 +276,32 @@ def test_a_name_that_cannot_be_assigned_stops_the_import(run: Import) -> None:
     log = run(container)
     assert stopped(container)
     assert "SM_tree" in "\n".join(line for _, line in log)
+
+
+def allow_invalid_characters(project: Path) -> None:
+    with (project / "pipeline.toml").open("a", encoding="utf-8") as stream:
+        stream.write('\n[tool.ue-import-validator.severity]\n"UIV-N002" = "warning"\n')
+
+
+@pytest.mark.parametrize("sources", [("tree_model_v001.fbx",), ("other.fbx",)])
+def test_a_name_that_the_engine_rewrites_is_not_assigned(
+    run: Import, registry: fake.AssetRegistry, project: Path, sources: tuple[str, ...]
+) -> None:
+    allow_invalid_characters(project)
+    # The engine would turn "SM_oak 1" into "SM_oak_1" and overwrite the unrelated asset.
+    registry.assets = [
+        asset("/Game/Props/SM_oak_1", "oak.fbx"),
+        asset("/Game/Props/SM_leaf_old", *sources),
+    ]
+    container = meshes("oak 1", "leaf")
+    log = run(container)
+    assert not stopped(container) and names(container) == ["oak 1", "SM_leaf"]
+    assert all("oak 1 ->" not in line for _, line in log)
+
+
+def test_names_are_compared_as_the_engine_writes_them(run: Import, project: Path) -> None:
+    allow_invalid_characters(project)
+    container = meshes("SM_oak 1", "oak_1")
+    log = run(container)
+    assert stopped(container) and names(container) == ["SM_oak 1", "oak_1"]
+    assert any("UIV-N001 SM_oak_1" in line for _, line in log)

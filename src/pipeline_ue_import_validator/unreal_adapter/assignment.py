@@ -24,6 +24,8 @@ from .nodes import Candidate, base_name
 
 _SOURCE = re.compile(r'"RelativeFilename"\s*:\s*"([^"]*)"')
 _NAME_RULES = {"UIV-N001", "UIV-N002"}
+# The engine replaces these characters in names (UE 5.1 ``NameTypes.h``).
+_REPLACED = str.maketrans(dict.fromkeys("\"' ,/.:|&!~\n\r\t@#(){}[]=;^%$`", "_"))
 Assignment: TypeAlias = tuple[Candidate, bool]  # and whether it may be a reimport
 
 
@@ -96,8 +98,13 @@ class Destination:
 
 def _keys(candidate: Candidate) -> set[tuple[str, str]]:
     """Return the current and the correct name, because either can be the final one."""
-    folder = candidate.folder.lower()
-    return {(folder, candidate.name.lower()), (folder, candidate.facts.name.lower())}
+    return {_key(candidate, candidate.name), _key(candidate, candidate.facts.name)}
+
+
+def _key(candidate: Candidate, name: str) -> tuple[str, str]:
+    """Return the place of an asset as the engine writes it."""
+    folder = "/".join(part.translate(_REPLACED) for part in candidate.folder.split("/"))
+    return folder.lower(), name.translate(_REPLACED).lower()
 
 
 def judge_names(
@@ -118,8 +125,10 @@ def judge_names(
         reimport = destination.may_be_reimport(candidate)
         if reimport:
             verdict = _without_names(verdict)
-        if facts.name != candidate.name:
-            alone = used[(candidate.folder.lower(), facts.name.lower())] == 1
+        # A name that the engine rewrites is not assigned; UIV-N002 or the later check reports it.
+        kept = facts.name == facts.name.translate(_REPLACED)
+        if kept and facts.name != candidate.name:
+            alone = used[_key(candidate, facts.name)] == 1
             if alone and destination.is_free(candidate.folder, facts.name):
                 assignments.append((candidate, reimport))
             elif not reimport:
