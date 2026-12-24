@@ -278,9 +278,16 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/startup.py`):
 
 - `on_asset_post_import` also covers Interchange imports and reimports (UE 5.1 `ImportSubsystem.cpp`). It receives no
-  asset after a failed import. A reimport outside Interchange may not send it; Data Validation then finds violations;
+  asset after a failed import;
+- outside Interchange, some assets do not send it: reimports, and with the old FBX importer every mesh but the first
+  and the materials (UE 5.1 `FbxFactory.cpp`). Data Validation finds their violations on save and submission;
 - measures LOD0 triangles, LODs, simple collision shapes, material slots and the bounding box. Texture sizes and
-  skeletal mesh triangles come from the asset registry tags `Dimensions` (source size) and `Triangles`;
+  skeletal mesh triangles come from the asset registry tags `Dimensions` (source size) and `Triangles`.
+  Bounds extensions are not part of the size;
+- does not judge light profiles and color curve atlases, which are textures only in name;
+- judges a UDIM texture by the size of all its tiles together, because the tag has no tile size.
+  Allow a larger size for its folder with an override;
+- cannot count collisions while the game plays in the editor, so validating a mesh then gives UIV-X002;
 - with Nanite, counts `NaniteTriangles`, because the ordinary count belongs to the reduced fallback mesh.
   The LOD check does not yet skip Nanite meshes (FR-015);
 - a measurement that failed becomes UIV-X002. Zero triangles, zero LODs and negative counts are failures, not values;

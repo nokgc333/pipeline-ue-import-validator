@@ -9,20 +9,28 @@ from ..core.model import AssetFacts, Outcome, Severity, Verdict
 from ..evaluation import Configuration, evaluate, is_checked
 from ..messages import format_line, notice, printable, resolve_language
 from ..resolution import is_excluded
-from .assets import measure_asset
+from .assets import identify, measure
 from .host import load_project_configuration, log_problem, problem_line, show_and_record
 
 
-def _judge(asset: Any) -> tuple[Configuration, AssetFacts, Verdict] | None:
-    """Measure and judge an asset now, or return None when no rule applies to it."""
-    facts = measure_asset(asset)
+def _identify(asset: Any) -> tuple[Configuration, AssetFacts] | None:
+    """Return None when no rule applies to the asset; nothing is measured yet."""
+    facts = identify(asset)
     configuration = load_project_configuration() if facts is not None else None
     if facts is None or configuration is None:
         return None
     if is_excluded(configuration.project, configuration.settings, facts.path):
         return None
-    if not is_checked(facts, configuration):
+    return (configuration, facts) if is_checked(facts, configuration) else None
+
+
+def _judge(asset: Any) -> tuple[Configuration, AssetFacts, Verdict] | None:
+    """Measure and judge an asset now, or return None when no rule applies to it."""
+    identified = _identify(asset)
+    if identified is None:
         return None
+    configuration, facts = identified
+    facts = measure(asset, facts)
     return configuration, facts, evaluate(facts, configuration)
 
 
@@ -55,7 +63,7 @@ class ImportedAssetValidator(unreal.EditorValidatorBase):
     @unreal.ufunction(override=True)
     def k2_can_validate_asset(self, asset: Any) -> bool:
         try:
-            return _judge(asset) is not None
+            return _identify(asset) is not None
         except Exception:
             return True  # so that the validation itself reports the problem
 

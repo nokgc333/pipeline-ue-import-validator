@@ -52,8 +52,21 @@ class Object:
 
 class StaticMesh(Object):
     def get_bounding_box(self) -> Box:
-        size = self.values["size"]
-        return Box(Vector(0, 0, 0), Vector(*size))
+        """Return a box that includes the extensions, as UE 5.1 does."""
+        size, low, high = (
+            self.values["size"],
+            self.extension("negative"),
+            self.extension("positive"),
+        )
+        return Box(
+            Vector(-low.x, -low.y, -low.z),
+            Vector(size[0] + high.x, size[1] + high.y, size[2] + high.z),
+        )
+
+    def extension(self, side: str) -> Vector:
+        extension = self.values[f"{side}_bounds_extension"]
+        assert isinstance(extension, Vector)
+        return extension
 
     def get_num_triangles(self, lod_index: int) -> int:
         return int(self.values["triangles"][lod_index])
@@ -68,6 +81,9 @@ class SkeletalMesh(Object):
 
 
 class Texture2D(Object): ...
+
+
+class CurveLinearColorAtlas(Texture2D): ...
 
 
 class TextureLightProfile(Texture2D): ...

@@ -4,6 +4,7 @@ Function names follow the UE 5.5 Python reference and are not verified in a real
 """
 
 import re
+from dataclasses import replace
 from typing import Any
 
 import unreal
@@ -13,7 +14,7 @@ from .nodes import asset_path, base_name
 
 
 def _kind(asset: Any) -> AssetKind | None:
-    if isinstance(asset, unreal.TextureLightProfile):
+    if isinstance(asset, (unreal.TextureLightProfile, unreal.CurveLinearColorAtlas)):
         return None
     for asset_class, kind in (
         (unreal.StaticMesh, AssetKind.STATIC_MESH),
@@ -49,14 +50,25 @@ def _count(asset: Any, name: str) -> int | None:
     return numbers[0] if numbers else None
 
 
+def _geometry_size(mesh: Any) -> tuple[float, float, float]:
+    """Return the edges without the margins that artists add for moving vertices."""
+    box = mesh.get_bounding_box()
+    low = mesh.get_editor_property("negative_bounds_extension")
+    high = mesh.get_editor_property("positive_bounds_extension")
+    return (
+        box.max.x - box.min.x - low.x - high.x,
+        box.max.y - box.min.y - low.y - high.y,
+        box.max.z - box.min.z - low.z - high.z,
+    )
+
+
 def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
     tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-    box = mesh.get_bounding_box()
     shapes = (tools.get_simple_collision_count(mesh), tools.get_convex_collision_count(mesh))
     # With Nanite, the ordinary triangle count belongs to the reduced fallback mesh.
     nanite = tools.get_nanite_settings(mesh).enabled
     return {
-        "size_cm": (box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z),
+        "size_cm": _geometry_size(mesh),
         "triangles": _count(mesh, "NaniteTriangles")
         if nanite
         else mesh.get_num_triangles(0) or None,
@@ -78,18 +90,11 @@ def _measure_skeletal_mesh(mesh: Any) -> dict[str, Any]:
     }
 
 
-def measure_asset(asset: Any) -> AssetFacts | None:
-    """Return the facts of an asset, or None for a kind that has no rules."""
+def identify(asset: Any) -> AssetFacts | None:
+    """Return the facts without measurements, or None for a kind that has no rules."""
     kind = _kind(asset)
     if kind is None:
         return None
-    measured: dict[str, Any] = {}
-    if kind is AssetKind.STATIC_MESH:
-        measured = _measure_static_mesh(asset)
-    elif kind is AssetKind.SKELETAL_MESH:
-        measured = _measure_skeletal_mesh(asset)
-    elif kind is AssetKind.TEXTURE:
-        measured = {"size_px": _tag(asset, "Dimensions", r"(\d+)x(\d+)")}  # of the source
     folder, _, name = asset.get_path_name().partition(".")[0].rpartition("/")
     return AssetFacts(
         kind=kind,
@@ -97,5 +102,16 @@ def measure_asset(asset: Any) -> AssetFacts | None:
         name=name,
         path=asset_path(folder, None, name),
         source=_source(asset),
-        **measured,
     )
+
+
+def measure(asset: Any, facts: AssetFacts) -> AssetFacts:
+    """Add the measurements of an identified asset."""
+    if facts.kind is AssetKind.STATIC_MESH:
+        return replace(facts, **_measure_static_mesh(asset))
+    if facts.kind is AssetKind.SKELETAL_MESH:
+        return replace(facts, **_measure_skeletal_mesh(asset))
+    if facts.kind is AssetKind.TEXTURE:  # the size of the source, before the engine reduces it
+        size = _tag(asset, "Dimensions", r"(\d+)x(\d+)")
+        return replace(facts, size_px=(size[0], size[1]) if size else None)
+    return facts

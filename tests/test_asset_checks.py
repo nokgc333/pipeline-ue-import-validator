@@ -22,6 +22,8 @@ def static_mesh(path: str = "/Game/Props/SM_rock", **changes: Any) -> fake.Stati
         "triangles": [9000, 4000, 1000],
         "simple": 1,
         "static_materials": ["same", "same"],
+        "positive_bounds_extension": fake.Vector(0, 0, 0),
+        "negative_bounds_extension": fake.Vector(0, 0, 0),
         "asset_import_data": fake.AssetImportData("D:\\work\\rock_model_v001.fbx"),
     }
     return fake.StaticMesh(path, **{**values, **changes})
@@ -70,6 +72,8 @@ def validate(engine: Engine, imported: object) -> Callable[..., Any]:
     [
         static_mesh(),
         static_mesh(simple=0, convex=2),
+        static_mesh(positive_bounds_extension=fake.Vector(9000, 0, 0)),
+        static_mesh(negative_bounds_extension=fake.Vector(0, 9000, 0)),
         skeletal_mesh(),
         texture(),
         fake.Material("/Game/Props/M_rock"),
@@ -162,8 +166,10 @@ def test_nanite_counts_its_own_triangles(validate: Any) -> None:
 def test_assets_without_rules_are_not_touched(imported: Any, validate: Any) -> None:
     for asset in (
         fake.TextureLightProfile("/Game/Props/lamp"),
+        fake.CurveLinearColorAtlas("/Game/Props/curves"),
         fake.Object("/Game/Props/sound"),
         static_mesh("/Game/ThirdParty/rock", triangles=[10**6]),
+        fake.StaticMesh("/Game/ThirdParty/broken"),  # it is not even measured
     ):
         assert imported(asset) == []
         assert validate(asset) == (NOT_VALIDATED, [])
