@@ -29,6 +29,7 @@ PIPELINE_INIT_LANG=ja uv run pipeline-ue-import-validator check-facts examples/v
 
 [examples/violations.json](examples/violations.json) に書いたアセットを判定し、終了コード1で終わる。
 [examples/passing.json](examples/passing.json) には、合格するアセットがある。
+メッセージの言語はシステムの言語に従い、`PIPELINE_INIT_LANG` に `en` か `ja` を設定すると選べる。
 Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから、最後のコマンドの `uv` 以降を実行する。
 
 ## 検査
@@ -48,12 +49,17 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 
 ## 設定
 
-[pipeline-init](https://github.com/nokgc333/pipeline-init) が作る `pipeline.toml` に、表を足す。
-設定していない上限は検査しない。数字は例であり、推奨値ではない。
+[pipeline-init](https://github.com/nokgc333/pipeline-init) に `--dcc unreal` を付けて、プロジェクトを作る。
+既存のプロジェクトでは、`[dcc.unreal]` に `enabled = true` を書き、`pipeline-init init --add-missing` を実行する。
+そのうえで、`pipeline.toml` に次の表を足す。設定していない上限は検査せず、名前は `naming` の表があるときだけ検査する。
+数字は例であり、推奨値ではない。
 
 ```toml
 [tool.ue-import-validator]
 config_version = "1.0"
+
+[tool.ue-import-validator.naming]
+new_asset = "assign"
 
 [tool.ue-import-validator.static_mesh]
 max_triangles = 50000
@@ -70,7 +76,8 @@ max_size = 4096
 | `pipeline-ue-import-validator config [PATH]` | 有効な設定を表示する |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | JSONに書いたアセットを判定する |
 
-終了コード: 0 合格、1 違反、2 使い方の誤り、3 設定の誤り、5 内部エラー。
+終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー。
+警告・判定できない規則・検査していないアセットは、表示したうえで0で終わる。
 
 ## 予定
 

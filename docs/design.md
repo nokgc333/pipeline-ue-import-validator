@@ -264,7 +264,7 @@ Use only original test assets; do not redistribute UE code or bundled content.
 ## Testing strategy
 
 Write core/config tests first. Test boundaries, exclusions, exceptions, naming, and unknowns.
-Property tests must cover deterministic ordering and that relaxed limits add no violations. Integrate with real minimum/latest supported `pipeline-init`, CLI, and report-schema checks.
+Property tests must cover deterministic ordering and that relaxed limits add no limit violations (they can turn one into an undecided rule, UIV-X002). Integrate with real minimum/latest supported `pipeline-init`, CLI, and report-schema checks.
 Fake UE tests cover stopping, source isolation, reimport safety, registration, and internal errors.
 Fake tests are not engine evidence; correct the fake and reproduce failures before fixing engine differences.
 CI must run ruff, strict mypy, tests, layer checks, and title checks across three OSes and Python 3.11–3.13.

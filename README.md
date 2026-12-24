@@ -29,7 +29,7 @@ uv run pipeline-ue-import-validator check-facts examples/violations.json --proje
 
 It judges the assets described in [examples/violations.json](examples/violations.json) and exits with 1.
 [examples/passing.json](examples/passing.json) has assets that pass.
-Set `PIPELINE_INIT_LANG=ja` for Japanese messages.
+Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
 
 ## Checks
 
@@ -48,12 +48,17 @@ Set `PIPELINE_INIT_LANG=ja` for Japanese messages.
 
 ## Settings
 
-Add a table to the `pipeline.toml` that [pipeline-init](https://github.com/nokgc333/pipeline-init) creates.
-A limit that is not set is not checked. The numbers are examples, not recommendations.
+Create the project with [pipeline-init](https://github.com/nokgc333/pipeline-init) and its `--dcc unreal` option.
+In an existing project, set `enabled = true` under `[dcc.unreal]` and run `pipeline-init init --add-missing`.
+Then add these tables to `pipeline.toml`. A limit that is not set is not checked, and names are checked only with
+the `naming` table. The numbers are examples, not recommendations.
 
 ```toml
 [tool.ue-import-validator]
 config_version = "1.0"
+
+[tool.ue-import-validator.naming]
+new_asset = "assign"
 
 [tool.ue-import-validator.static_mesh]
 max_triangles = 50000
@@ -70,7 +75,8 @@ max_size = 4096
 | `pipeline-ue-import-validator config [PATH]` | Show the settings that apply |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | Judge the assets described in a JSON file |
 
-Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error.
+Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error.
+Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
 ## Planned
 

@@ -1,6 +1,7 @@
 """Judge the bundled examples: no violation is missed and nothing else is reported (NFR-004)."""
 
 import random
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -88,9 +89,10 @@ LOOSER: dict[str, Callable[[int], Any]] = {
 
 def test_loosening_a_limit_never_adds_a_violation() -> None:
     rng = random.Random(35)
-    violated: Counter[str] = Counter()
-    for _ in range(3000):
-        size = (rng.randint(1, 6), rng.randint(1, 6), rng.randint(1, 6))
+    removed: Counter[str] = Counter()
+    for _ in range(10_000):
+        largest = rng.choice([1, 2, 6])
+        size = (rng.randint(1, largest), rng.randint(1, largest), rng.randint(1, largest))
         facts = AssetFacts(
             kind=rng.choice(list(AssetKind)),
             stage=rng.choice(list(Stage)),
@@ -123,8 +125,25 @@ def test_loosening_a_limit_never_adds_a_violation() -> None:
             before = {finding.rule_id for finding in check(facts, limits).findings}
             after = {finding.rule_id for finding in check(facts, looser).findings}
             assert after <= before, (name, facts, limits)
-            violated.update(before)
-    assert set(violated) == {
-        f"UIV-{rule}" for rule in ("S001", "P001", "L001", "C001", "M001", "T001", "T002")
+            removed[name] += len(before - after)
+    # Every limit must have made a real difference, or the loop above proves nothing about it.
+    assert set(removed) == set(LOOSER)
+    assert min(removed.values()) >= 10, removed
+
+
+@pytest.mark.parametrize("readme", ["README.md", "README.ja.md"])
+def test_settings_in_the_readme_apply_every_listed_rule(readme: str, tmp_path: Path) -> None:
+    text = (ROOT / readme).read_text(encoding="utf-8")
+    example = (EXAMPLES / "pipeline.toml").read_text(encoding="utf-8")
+    generated = example[: example.index("# Every number")]
+    settings = text.split("```toml\n")[1].split("```")[0]
+    (tmp_path / "pipeline.toml").write_text(generated + settings, encoding="utf-8")
+    shutil.copytree(EXAMPLES / "Config", tmp_path / "Config")
+    configuration = load_configuration(tmp_path)
+    assert configuration is not None
+    found = {
+        facts.name
+        for facts in load_facts(EXAMPLES / "violations.json")
+        if evaluate(facts, configuration).findings
     }
-    assert min(violated.values()) > 50
+    assert found == {"tree", "SM_rock-a", "SM_house", "SM_lamp", "SM_barrel", "T_sky"}
