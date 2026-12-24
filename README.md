@@ -45,6 +45,7 @@ Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LAN
 | UIV-M001 | The number of material slots |
 | UIV-T001 | The longest edge of a texture |
 | UIV-T002 | Texture edges that are not a power of two (a warning by default) |
+| UIV-X001 | An exception without a reason or an approver; it has no effect (a warning by default) |
 | UIV-X002 | A rule that could not be decided after creation; it never counts as passed |
 
 ## Settings
@@ -69,7 +70,8 @@ max_material_slots = 4
 max_size = 4096
 ```
 
-[examples/pipeline.toml](examples/pipeline.toml) shows more settings, such as exclusions and limits for one folder.
+[examples/pipeline.toml](examples/pipeline.toml) shows more settings: exclusions, limits for one folder, and
+exceptions that need a reason and an approver and can have an expiry date.
 
 | Command | Purpose |
 |---------|---------|
@@ -83,7 +85,6 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 - Stop before creation: a source file with an error creates no assets.
 - Check after creation: remaining errors are reported on save and rejected on editor submission.
-- Exceptions with an expiry date.
 
 ## Design
 

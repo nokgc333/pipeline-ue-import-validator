@@ -1,12 +1,13 @@
-"""Apply validated settings to one asset: limits, exclusions and severities."""
+"""Apply validated settings to one asset: limits, exclusions, exceptions and severities."""
 
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
+from datetime import date
 from typing import Any
 
 from pipeline_init import Project
 
-from .core.model import AssetKind, Limits, Verdict
+from .core.model import AssetKind, Finding, Limits, Severity, Verdict
 from .settings import BASE, Settings, SettingsError
 
 _MAX_PATH = 4096
@@ -101,6 +102,32 @@ def is_excluded(project: Project, settings: Settings, path: str) -> bool:
     return project.ruleset.is_excluded(path) or any(
         matches(pattern, path) for pattern in settings.exclude
     )
+
+
+def apply_exceptions(verdict: Verdict, settings: Settings, path: str, today: date) -> Verdict:
+    """Remove findings that an exception allows, and add UIV-X001 for each incomplete exception.
+
+    Undecided rules stay undecided: an exception allows a known violation, not a missing check.
+    """
+    allowed = set()
+    incomplete = []
+    for index, item in enumerate(settings.exceptions):
+        if not matches(item.path, path):
+            continue
+        if item.missing:
+            incomplete.append(
+                Finding(
+                    rule_id="UIV-X001",
+                    severity=Severity.WARNING,
+                    path=path,
+                    measured=", ".join(f"exceptions[{index}].{key}" for key in item.missing),
+                    limit=item.rule,
+                )
+            )
+        elif not item.is_expired(today):
+            allowed.add(item.rule)
+    kept = tuple(finding for finding in verdict.findings if finding.rule_id not in allowed)
+    return Verdict(kept + tuple(incomplete), verdict.undetermined)
 
 
 def apply_severities(verdict: Verdict, settings: Settings) -> Verdict:

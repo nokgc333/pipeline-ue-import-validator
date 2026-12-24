@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from importlib.resources import files
 from pathlib import Path
 from time import perf_counter
@@ -247,3 +248,72 @@ def test_judging_and_loading_stay_within_their_time_limits(
     facts = replace(BAD_MESH, source="tree_model_v003.fbx")  # the slowest path parses this name
     assert fastest(lambda: evaluate(facts, configuration), 50) <= 10  # NFR-001
     assert fastest(lambda: load_configuration(tmp_path), 5) <= 100  # NFR-002
+
+
+def exception(rule: str, path: str = "Content/Props/*", more: str = "") -> str:
+    return f'[[tool.ue-import-validator.exceptions]]\npath = "{path}"\nrule = "{rule}"\n' + (
+        more or 'reason = "opening scene"\napprover = "lead"\n'
+    )
+
+
+def test_exception_removes_only_its_rule_at_its_path(configure: Configure) -> None:
+    configuration = configure(LIMITS + NAMING + exception("UIV-P001") + exception("UIV-N002"))
+    expected = [rule for rule in MESH_RULES if rule not in ("UIV-P001", "UIV-N002")]
+    assert ids(evaluate(BAD_MESH, configuration).findings) == expected
+    elsewhere = replace(BAD_MESH, path="Content/Other/tree-.uasset")
+    assert ids(evaluate(elsewhere, configuration).findings) == MESH_RULES
+    alone = replace(GOOD_MESH, triangles=101)
+    assert evaluate(alone, configuration).outcome is Outcome.PASS
+
+
+def test_exception_works_until_the_end_of_its_last_day(configure: Configure) -> None:
+    dated = 'reason = "r"\napprover = "a"\nexpires = 2027-03-31\n'
+    configuration = configure(LIMITS + exception("UIV-P001", more=dated))
+    facts = replace(GOOD_MESH, triangles=101)
+    for today, outcome in (
+        (date(2027, 3, 31), Outcome.PASS),
+        (date(2027, 4, 1), Outcome.BLOCK),
+    ):
+        assert evaluate(facts, replace(configuration, today=today)).outcome is outcome
+
+
+@pytest.mark.parametrize(
+    ("more", "missing"),
+    [
+        ('approver = "a"\n', "exceptions[0].reason"),
+        ('reason = "r"\napprover = " "\n', "exceptions[0].approver"),
+        ("expires = 2000-01-01\n", "exceptions[0].reason, exceptions[0].approver"),
+    ],
+)
+def test_incomplete_exception_has_no_effect_and_is_reported(
+    configure: Configure, more: str, missing: str
+) -> None:
+    tool = LIMITS + exception("UIV-P001", more=more)
+    configuration = configure(tool)
+    verdict = evaluate(replace(GOOD_MESH, triangles=101), configuration)
+    assert ids(verdict.findings) == ["UIV-P001", "UIV-X001"]
+    reported = verdict.findings[1]
+    assert (reported.severity, reported.measured, reported.limit, reported.path) == (
+        Severity.WARNING,
+        missing,
+        "UIV-P001",
+        GOOD_MESH.path,
+    )
+    # It is reported before the limit is broken, but only for assets that it names.
+    warned = evaluate(GOOD_MESH, configuration)
+    assert (ids(warned.findings), warned.outcome) == (["UIV-X001"], Outcome.PASS)
+    assert evaluate(replace(GOOD_MESH, path="Content/x.uasset"), configuration).findings == ()
+    strict = '[tool.ue-import-validator.severity]\n"UIV-X001" = "error"\n'
+    assert evaluate(GOOD_MESH, configure(tool + strict)).outcome is Outcome.BLOCK
+
+
+def test_exception_never_hides_an_unknown_measurement(configure: Configure) -> None:
+    configuration = configure(LIMITS + exception("UIV-L001") + exception("UIV-S001"))
+    verdict = evaluate(UNKNOWN, configuration)
+    assert [finding.limit for finding in verdict.findings] == ["UIV-L001", "UIV-S001"]
+    assert verdict.outcome is Outcome.BLOCK
+
+
+def test_today_is_the_local_date_of_loading(configure: Configure) -> None:
+    before = date.today()
+    assert before <= configure().today <= date.today()

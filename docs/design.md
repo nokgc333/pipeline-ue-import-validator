@@ -212,12 +212,14 @@ expires = 2027-03-31
 
 Reload configuration per import. Apply type defaults, then overrides in order; later values win. Paths are project-relative with `/`; `*` stays within a level, `**` spans levels. `?` matches one character. Patterns start at the project root, cover the whole path, and are case-sensitive.
 Overrides merge key by key. A minimum above the maximum that appears only after merging is reported at the override that caused it. Either ruleset exclusion or tool exclusion skips checks. Exceptions match both path and rule.
+An exception lasts through its `expires` date in local time; without a date it has no end. It can name the rules N001-T002 and M001,
+not UIV-X001 or UIV-X002: it allows a known violation, not a missing measurement. An expired exception simply stops working.
+UIV-X001 is reported for every checked asset that matches the path of an incomplete exception, even if no limit is broken.
 Missing reason/approver or an expired exception must not suppress a finding (RULE-006).
 Keep UIV exceptions here: `pipeline-exceptions.toml` accepts only PI IDs.
 Reject unknown keys, wrong types, negative numbers, and inverted ranges with file/key locations.
 Require `config_version`. Reject incompatible config major versions; warn on newer minors.
 Unknown keys remain errors even with a newer minor. UIV-X002 severity comes from `on_unknown`.
-Until exceptions are implemented, reject the `exceptions` key instead of ignoring it.
 
 ### IF-003: Results and CLI
 

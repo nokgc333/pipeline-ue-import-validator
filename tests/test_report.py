@@ -70,8 +70,8 @@ def test_report_matches_the_shared_format(monkeypatch: pytest.MonkeyPatch) -> No
                 "path": "Content/Props/tree.uasset",
                 "message": "It has 82,000 triangles (maximum 50,000). "
                 "Source: D:/work/tree_model_v003.fbx",
-                "suggestion": "Reduce the source mesh, or ask your technical artist to review "
-                "the limit.",
+                "suggestion": "Reduce the source mesh, or ask your technical artist for an "
+                "exception.",
                 "baselined": False,
             },
         ],

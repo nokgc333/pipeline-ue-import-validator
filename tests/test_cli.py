@@ -371,3 +371,17 @@ def test_broken_pipe_is_silenced_but_other_write_errors_are_not(
         stream.detach()
     monkeypatch.setattr(sys, "stdout", None)
     assert cli.main(["check-facts", file]) == 0
+
+
+def test_config_shows_whether_each_exception_works(run: Run, tmp_path: Path) -> None:
+    entry = '[[tool.ue-import-validator.exceptions]]\npath = "Content/a"\nrule = "UIV-P001"\n'
+    complete = entry + 'reason = "r"\napprover = "a"\n'
+    tool = TOOL + complete + complete + "expires = 2000-01-01\n" + entry
+    (tmp_path / "pipeline.toml").write_text(TOML + tool, encoding="utf-8")
+    code, out, _ = run("config")
+    assert code == 0
+    assert out.splitlines()[-3:] == [
+        "exceptions[0]: UIV-P001 Content/a (no end date)",
+        "exceptions[1]: UIV-P001 Content/a (until 2000-01-01, expired)",
+        "exceptions[2]: UIV-P001 Content/a (no effect: reason, approver missing)",
+    ]

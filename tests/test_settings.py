@@ -5,6 +5,7 @@ import tomllib
 from collections.abc import Mapping, MutableMapping
 from contextlib import suppress
 from dataclasses import FrozenInstanceError, replace
+from datetime import date, datetime
 from importlib.resources import files
 from operator import setitem
 from pathlib import Path
@@ -17,7 +18,7 @@ from pipeline_init.config.project import ConfigWarning
 from pipeline_init.errors import PipelineInitError
 
 from pipeline_ue_import_validator.core.model import AssetKind, Limits, Severity
-from pipeline_ue_import_validator.settings import SettingsError, load_settings
+from pipeline_ue_import_validator.settings import PathException, SettingsError, load_settings
 
 BASE = "tool.ue-import-validator"
 DESIGN = Path(__file__).parents[1] / "docs" / "design.md"
@@ -59,9 +60,9 @@ def test_absent_minimal_and_example(project: pipeline_init.Project) -> None:
     assert minimal is not None
     assert (minimal.on_unknown, minimal.exclude, minimal.new_asset) == (Severity.ERROR, (), None)
     assert minimal.severity == {} and minimal.limits == {} and minimal.overrides == ()
+    assert minimal.exceptions == ()
     design = DESIGN.read_text(encoding="utf-8")
-    example = design.split("### IF-002:")[1].split("```toml\n")[1]
-    example = example.split("[[tool.ue-import-validator.exceptions]]")[0]
+    example = design.split("### IF-002:")[1].split("```toml\n")[1].split("```")[0]
     path = project.root / "pipeline.toml"
     path.write_text(path.read_text(encoding="utf-8") + example, encoding="utf-8")
     settings = load_settings(pipeline_init.load(project.root))
@@ -69,6 +70,15 @@ def test_absent_minimal_and_example(project: pipeline_init.Project) -> None:
     assert settings.new_asset == "assign" and settings.severity == {"UIV-C001": Severity.WARNING}
     assert settings.exclude == ("Content/ThirdParty/**",)
     assert settings.overrides[0].limits[AssetKind.SKELETAL_MESH] == {"max_triangles": 120000}
+    assert settings.exceptions == (
+        PathException(
+            path="Content/Props/SM_Hero.uasset",
+            rule="UIV-P001",
+            reason="Hero prop for the opening scene",
+            approver="TA lead",
+            expires=date(2027, 3, 31),
+        ),
+    )
 
 
 @pytest.mark.parametrize("new_asset", ["assign", "check"])
@@ -109,6 +119,7 @@ def test_all_keys_and_immutability(project: pipeline_init.Project, new_asset: st
     assert not hasattr(settings, "__dict__") and not hasattr(settings.overrides[0], "__dict__")
 
 
+EXCEPTION: dict[str, object] = {"path": "a", "rule": "UIV-P001"}
 BAD_PATHS: list[object] = ["", "a" * 1025, "a\\b", "/a", "a//b", ".", "a/../b", "a/./b", "C:a"]
 BAD_PATHS += ["a/C:/b", "a\x00", "a\x7f", "a\x85", "a\ud800", 1]
 BAD = [
@@ -121,7 +132,23 @@ BAD = [
     ({"static_mesh.max_triangles": 5}, '"static_mesh.max_triangles"', "unknown"),
     ({"": 1}, '""', "unknown"),
     ({"texture": {'a"b': 1}}, 'texture."a\\"b"', "unknown"),
-    ({"exceptions": []}, "exceptions", "not supported yet"),
+    ({"exceptions": {}}, "exceptions", "array"),
+    ({"exceptions": [0]}, "exceptions[0]", "table"),
+    ({"exceptions": [{"rule": "UIV-P001"}]}, "exceptions[0].path", "path"),
+    ({"exceptions": [{"path": "a"}]}, "exceptions[0].rule", "one of"),
+    ({"exceptions": [EXCEPTION, {**EXCEPTION, "rule": "UIV-X001"}]}, "exceptions[1].rule", "one"),
+    ({"exceptions": [{**EXCEPTION, "rule": "UIV-X002"}]}, "exceptions[0].rule", "one of"),
+    ({"exceptions": [{**EXCEPTION, "rule": ["UIV-P001"]}]}, "exceptions[0].rule", "one of"),
+    ({"exceptions": [{**EXCEPTION, "reason": 1}]}, "exceptions[0].reason", "string"),
+    ({"exceptions": [{**EXCEPTION, "approver": "a" * 1025}]}, "exceptions[0].approver", "string"),
+    ({"exceptions": [{**EXCEPTION, "expires": "2027-03-31"}]}, "exceptions[0].expires", "date"),
+    (
+        {"exceptions": [{**EXCEPTION, "expires": datetime(2027, 3, 31)}]},
+        "exceptions[0].expires",
+        "date",
+    ),
+    ({"exceptions": [{**EXCEPTION, "expire": date(2027, 3, 31)}]}, "exceptions[0].expire", "unkn"),
+    ({"overrides": [{"path": "a", "exceptions": ()}]}, "overrides[0].exceptions", "unknown"),
     ({"on_unknown": "info"}, "on_unknown", "error or warning"),
     ({"severity": {"UIV-X002": "error"}}, "severity.UIV-X002", "on_unknown"),
     ({"severity": {"UIV-Z001": "error"}}, "severity.UIV-Z001", "unknown"),
