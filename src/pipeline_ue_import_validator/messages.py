@@ -175,6 +175,10 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "en": "The import could not be stopped. Do not submit its assets: {detail}",
         "ja": "取り込みを止められませんでした。できたアセットを提出しないでください: {detail}",
     },
+    "imported": {
+        "en": "Imported, but it cannot be submitted like this: {detail}",
+        "ja": "取り込みましたが、このままでは提出できません: {detail}",
+    },
     "internal": {
         "en": "ERROR internal error: {detail}",
         "ja": "ERROR 内部エラー: {detail}",
