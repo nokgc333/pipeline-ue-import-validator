@@ -141,7 +141,7 @@ def test_a_name_that_another_asset_has_stops_the_import(
     container = meshes("tree")
     log = run(container)
     assert stopped(container) and names(container) == ["tree"]
-    assert "UIV-N001 SM_tree" in log[1][1] and "already" in log[1][1]
+    assert "UIV-N001 SM_tree" in log[1][1] and "already has or gets it" in log[1][1]
     assert not stopped(elsewhere := meshes("tree")) and run(elsewhere, folder="/Game/Other")
     assert names(elsewhere) == ["SM_tree"]
 
@@ -164,17 +164,73 @@ def test_collision_as_warning_keeps_the_original_name(run: Import, project: Path
 
 
 @pytest.mark.parametrize("mode", ["assign", "check"])
-@pytest.mark.parametrize("existing", ["SM_tree", "SM_old_oak"])
+@pytest.mark.parametrize(
+    ("existing", "source"),
+    [
+        ("/Game/Props/SM_tree", "../work/TREE_model_v003.fbx"),
+        ("/Game/Props/SM_old_oak", "../work/tree_model_v003.fbx"),
+        ("/Game/Props/SM_tree", "../work/tree_model_v002.fbx"),  # reimport with a new file
+        ("/Game/Props/Sub/SM_tree", "../work/tree_model_v003.fbx"),
+    ],
+)
 def test_a_possible_reimport_is_not_stopped_for_its_name(
-    run: Import, registry: fake.AssetRegistry, project: Path, mode: str, existing: str
+    run: Import, registry: fake.AssetRegistry, project: Path, mode: str, existing: str, source: str
 ) -> None:
     if mode == "check":
         check_only(project)
-    registry.assets = [asset(f"/Game/Props/{existing}", "../work/TREE_model_v003.fbx")]
+    registry.assets = [asset(existing, source)]
     for name in ("tree", "tree-1"):
         container = meshes(name)
-        run(container)
+        for node in container.nodes.values():
+            assert isinstance(node, fake.InterchangeFactoryBaseNode)
+            node.sub_path = "Sub" if "/Sub/" in existing else None
+        # The engine passes the folder of the asset for a reimport, and then adds the sub path.
+        log = run(container, folder=existing.rpartition("/")[0])
         assert not stopped(container), name
+        assert all("reimported" in line for _, line in log)
+
+
+def test_only_an_asset_from_the_very_same_file_is_replaced(
+    run: Import, registry: fake.AssetRegistry, project: Path
+) -> None:
+    file = project / "Source" / "chair.fbx"
+    for stored, folder, expected in (
+        (str(file), "/Game/Props", "SM_chair"),
+        ("../../Source/chair.fbx", "/Game/Props", "SM_chair"),
+        ("../Source/chair.fbx", "/Game/Props", "chair"),
+        (str(project / "Other" / "chair.fbx"), "/Game/Props", "chair"),
+        ("../../Source/chair.fbx", "/MyPlugin/Props", "chair"),
+    ):
+        registry.assets = [asset(f"{folder}/SM_chair", stored)]
+        container = meshes("chair")
+        run(container, str(file), folder=folder)
+        assert names(container) == [expected], (stored, folder)
+        assert not stopped(container)
+
+
+def test_folders_that_the_engine_renames_are_not_trusted(
+    run: Import, registry: fake.AssetRegistry
+) -> None:
+    registry.assets = [asset("/Game/Props/My_Folder/SM_tree", "other.fbx")]
+    container = meshes("tree")
+    for node in container.nodes.values():
+        assert isinstance(node, fake.InterchangeFactoryBaseNode)
+        node.sub_path = "My Folder"
+    run(container)
+    assert names(container) == ["tree"] and not stopped(container)
+
+
+def test_a_name_that_stays_with_another_asset_is_not_assigned(
+    run: Import, registry: fake.AssetRegistry, project: Path
+) -> None:
+    with (project / "pipeline.toml").open("a", encoding="utf-8") as stream:
+        stream.write('\n[tool.ue-import-validator.severity]\n"UIV-N001" = "warning"\n')
+    registry.assets = [asset("/Game/Props/M_tree", "other.fbx")]
+    container = fake.InterchangeBaseNodeContainer(
+        *meshes("tree").nodes.values(), fake.InterchangeMaterialFactoryNode("m", "SM_tree")
+    )
+    run(container)
+    assert names(container) == ["tree", "SM_tree"]
 
 
 def test_a_possible_reimport_never_takes_the_name_of_another_asset(

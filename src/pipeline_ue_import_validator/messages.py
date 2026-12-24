@@ -25,11 +25,11 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
     },
     "UIV-N001 taken": {
         "en": (
-            'The name should become "{limit}", but another asset already has it.',
+            'The name should become "{limit}", but another asset already has or gets it.',
             "Rename the source file or import into another folder.",
         ),
         "ja": (
-            "名前を「{limit}」にできません（既に別のアセットが使っています）。",
+            "名前を「{limit}」にできません（別のアセットが使っているか、同じ取り込みの中で重なっています）。",
             "元ファイルの名前を変えるか、別のフォルダーに取り込んでください。",
         ),
     },
@@ -200,6 +200,10 @@ _NOTICES: dict[str, dict[Language, str]] = {
     "assigned": {
         "en": "Name for a new asset: {detail}",
         "ja": "新しいアセットの名前: {detail}",
+    },
+    "maybe assigned": {
+        "en": "Name if this is a new asset: {detail} (a reimported asset keeps its name)",
+        "ja": "新しいアセットの場合の名前: {detail}（再取り込みでは、元の名前のまま）",
     },
     "engine": {
         "en": "OK Unreal Engine {detail}",

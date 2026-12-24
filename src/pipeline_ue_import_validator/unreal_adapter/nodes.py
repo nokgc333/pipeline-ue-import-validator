@@ -22,7 +22,8 @@ class Candidate:
 
     node: Any
     name: str
-    folder: str
+    base: str  # the folder of the import
+    folder: str  # the folder of the asset, which can be below it
     facts: AssetFacts
 
 
@@ -77,6 +78,11 @@ def _polygons(container: Any, factory: Any) -> int | None:
     return sum(known) if known else None
 
 
+def content_folder(path: str) -> str:
+    """Return a content path with single slashes and none at the end."""
+    return "/" + "/".join(part for part in path.split("/") if part)
+
+
 def asset_path(folder: str, name: str) -> str:
     """Convert a content folder such as ``/Game/Props`` to a project-relative asset path.
 
@@ -101,12 +107,12 @@ def collect(
         if kind is not None and node.is_enabled() and not node.should_skip_node_import():
             found.append((node, kind))
     kinds = [kind for _, kind in found]
+    base = content_folder(base_path)
     # With several sources, nothing tells which of them an asset comes from.
     source = base_name(files[0]) if len(files) == 1 else None
     for node, kind in found:
         original = name = str(node.get_asset_name())
-        parts = f"{base_path}/{node.get_custom_sub_path() or ''}".split("/")
-        folder = "/" + "/".join(part for part in parts if part)
+        folder = content_folder(f"{base}/{node.get_custom_sub_path() or ''}")
         prefix = configuration.unreal.prefixes.get(kind)
         if configuration.settings.new_asset == "assign" and prefix is not None:
             single = kinds.count(kind) == 1
@@ -130,7 +136,7 @@ def collect(
                 else None
             ),
         )
-        yield Candidate(node, original, folder, facts)
+        yield Candidate(node, original, base, folder, facts)
 
 
 def disable_all(container: Any) -> bool:
