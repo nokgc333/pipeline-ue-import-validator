@@ -129,6 +129,8 @@ def test_nothing_is_checked_until_it_is_configured(configure: Configure) -> None
         ("oak_model_v003.fbx", "SM_oak"),
         ("D:/work/Oak final.fbx", "SM_tree"),
         ("", "SM_tree"),
+        ("D:/work/\udc82_model_v003.fbx", "SM_tree"),
+        ("D:/work/\0.fbx", "SM_tree"),
         (None, "SM_tree"),
     ],
 )

@@ -38,7 +38,9 @@ class Configuration:
 def load_configuration(start: str | os.PathLike[str]) -> Configuration | None:
     """Return None when the project has no tool table, which means that nothing is checked.
 
-    Raise PipelineInitError, or its subclass SettingsError, for any missing or invalid file.
+    Raise PipelineInitError, or its subclass SettingsError, for missing or invalid files. Rarer
+    errors from reading them, such as PermissionError, are not converted: callers must treat any
+    exception as a failed check, never as a pass.
     """
     project = pipeline_init.load(start)
     settings = load_settings(project)
@@ -53,7 +55,7 @@ def _source_asset(project: pipeline_init.Project, source: str | None) -> str | N
         return None
     try:
         return project.parse(source).get("asset")
-    except (pipeline_init.NameMismatchError, RulesetError):
+    except (pipeline_init.NameMismatchError, RulesetError, UnicodeError):
         return None
 
 
