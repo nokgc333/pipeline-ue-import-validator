@@ -8,22 +8,26 @@ import os
 import platform
 import re
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import unreal
 
 from ..messages import notice, printable, resolve_language
+from ..unreal_ini import pipeline_stacks, read_settings
 from .host import disabled, load_project_configuration, problem_line, project_folder
 
 _PLUGIN_CLASSES = {
     "Interchange": "InterchangeStaticMeshFactoryNode",
     "Data Validation": "EditorValidatorBase",
 }
-_SECTION = "[/Script/InterchangeEngine.InterchangeProjectSettings]"
-_SETTINGS = ("ContentImportSettings", "SceneImportSettings")
-_STACK = re.compile(r'\(\s*"?([^"(),]+)"?\s*,\s*\(\s*Pipelines=(?:\(([^()]*)\))?')
-_FBX_VARIABLE = "Interchange.FeatureFlags.Import.FBX"
+# The labels are the categories in the project settings.
+_SETTINGS = {
+    "contentimportsettings": "Import Content",
+    "sceneimportsettings": "Import Into Level",
+}
+_VARIABLES = [
+    f"Interchange.FeatureFlags.Import.{n}" for n in ("Enable", "FBX", "OBJ", "PNG", "TGA")
+]
 _REGISTER = "pipeline_ue_import_validator.unreal_adapter.startup.register()"
 Line = tuple[str, str]
 
@@ -32,7 +36,7 @@ def diagnose() -> bool:
     """Log one line for each condition and return whether all of them are met."""
     language = resolve_language(os.environ)
     complete = not disabled(language)
-    for check in (_versions, _plugins, _settings, _gate, _fbx, _hooks):
+    for check in (_versions, _plugins, _settings, _gate, _routes, _hooks):
         try:
             lines = [notice(key, language, detail=printable(text, None)) for key, text in check()]
         except Exception as error:  # a check that fails must not hide the others
@@ -74,36 +78,25 @@ def _settings() -> Iterator[Line]:
 
 def _gate() -> Iterator[Line]:
     """Look at the last pipeline of every stack, because any of them can be chosen."""
-    values = _interchange_settings(project_folder() / "Config" / "DefaultEngine.ini")
+    values = read_settings(project_folder() / "Config" / "DefaultEngine.ini")
     good: list[str] = []
     bad: list[str] = []
-    for setting in _SETTINGS:
-        stacks = _STACK.findall(values.get(setting, ""))
-        if not stacks:
-            bad.append(setting)  # the engine defaults apply, or the format is unknown
-        for name, pipelines in stacks:
-            paths = re.findall(r'[^",\s]+', pipelines)
-            (good if paths and _is_validator(paths[-1]) else bad).append(name)
-    yield ("no gate", ", ".join(bad)) if bad else ("gate", ", ".join(good))
-
-
-def _interchange_settings(path: Path) -> dict[str, str]:
-    """Return the values of one section; later ones replace earlier ones."""
-    try:
-        data = path.read_bytes()
-        utf16 = data.startswith((b"\xff\xfe", b"\xfe\xff"))
-        text = data.decode("utf-16" if utf16 else "utf-8-sig")
-    except (OSError, UnicodeError):
-        return {}
-    values: dict[str, str] = {}
-    inside = False
-    for line in map(str.strip, text.splitlines()):
-        if line.startswith("["):
-            inside = line == _SECTION
-        elif inside and "=" in line:
-            key, _, value = line.partition("=")
-            values[key.strip()] = value
-    return values
+    unknown: list[str] = []
+    for key, label in _SETTINGS.items():
+        try:
+            stacks = pipeline_stacks(values.get(key, ""))
+        except ValueError:  # also when the engine defaults apply, which have no such pipeline
+            unknown.append(label)
+            continue
+        for name, lists in stacks:
+            safe = lists and all(paths and _is_validator(paths[-1]) for paths in lists)
+            (good if safe else bad).append(f"{label} > {name}")
+    if bad:
+        yield "no gate", ", ".join(bad)
+    if unknown:
+        yield "no stacks", ", ".join(unknown)
+    if not bad and not unknown:
+        yield "gate", ", ".join(good)
 
 
 def _is_validator(path: str) -> bool:
@@ -114,9 +107,11 @@ def _is_validator(path: str) -> bool:
     return python_class is not None and python_class.get_name() == "ImportValidatorPipeline"
 
 
-def _fbx() -> Iterator[Line]:
-    if not unreal.SystemLibrary.get_console_variable_bool_value(_FBX_VARIABLE):
-        yield "legacy fbx", _FBX_VARIABLE
+def _routes() -> Iterator[Line]:
+    """Find files that the engine imports without Interchange."""
+    read = unreal.SystemLibrary.get_console_variable_bool_value
+    if off := [name for name in _VARIABLES if not read(name)]:
+        yield "bypass", ", ".join(off)
 
 
 def _hooks() -> Iterator[Line]:

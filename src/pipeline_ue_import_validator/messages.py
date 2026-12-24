@@ -216,20 +216,28 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "ja": "ERROR pipeline.tomlに{detail}の表が無いため、何も検査しません。",
     },
     "gate": {
-        "en": "OK The pipeline that stops imports is last in these stacks: {detail}",
-        "ja": "OK 取り込みを止めるパイプラインは、次の列の最後にあります: {detail}",
+        "en": "OK The pipeline that stops imports is the last one of: {detail}. "
+        "Assets that were imported without it are also reimported without it.",
+        "ja": "OK 取り込みを止めるパイプラインは、次の列の最後にあります: {detail}。"
+        "これを使わずに取り込んだアセットは、再取り込みでも使われません。",
     },
     "no gate": {
-        "en": "ERROR Imports are NOT stopped before creation. "
-        "In the Interchange project settings, add the pipeline as the last one of: {detail}",
-        "ja": "ERROR 取り込みは入口では止まりません。"
-        "Interchangeのプロジェクト設定で、次の列の最後にパイプラインを足してください: {detail}",
+        "en": "ERROR Imports are NOT stopped before creation. In the Interchange project "
+        "settings, add the pipeline as the last one of each list in: {detail}",
+        "ja": "ERROR 取り込みは入口では止まりません。Interchangeのプロジェクト設定で、"
+        "次の列にある全ての一覧の最後にパイプラインを足してください: {detail}",
     },
-    "legacy fbx": {
-        "en": "ERROR FBX files are not stopped before creation, because Interchange does not "
-        "import them. Turn on {detail}.",
-        "ja": "ERROR FBXはInterchangeで取り込まれないため、入口では止まりません。"
-        "{detail}を有効にしてください。",
+    "no stacks": {
+        "en": "ERROR Imports are NOT stopped before creation. Config/DefaultEngine.ini has no "
+        "readable pipeline stacks for: {detail}",
+        "ja": "ERROR 取り込みは入口では止まりません。Config/DefaultEngine.iniから、"
+        "次のパイプラインの列を読み取れません: {detail}",
+    },
+    "bypass": {
+        "en": "ERROR Some files are not stopped before creation, because Interchange does not "
+        "import them. Turn on: {detail}",
+        "ja": "ERROR Interchangeで取り込まれないため、入口で止まらないファイルがあります。"
+        "次を有効にしてください: {detail}",
     },
     "connected": {
         "en": "OK Connected: {detail}",

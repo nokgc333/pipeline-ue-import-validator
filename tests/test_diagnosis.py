@@ -71,7 +71,12 @@ def test_complete_setup(diagnose: Diagnose) -> None:
     result, lines = diagnose()
     assert (result, problems(lines)) == (True, [])
     text = "\n".join(lines)
-    for expected in ("Unreal Engine 5.5.4", "Python 3.", "Assets, Textures, Scene", "example-game"):
+    for expected in (
+        "Unreal Engine 5.5.4",
+        "Python 3.",
+        "Import Into Level > Scene",
+        "example-game",
+    ):
         assert expected in text
 
 
@@ -94,20 +99,27 @@ def test_nothing_is_connected(diagnose: Diagnose, project: Path) -> None:
         (settings(stacks(Assets=["/Game/Other.Other"]), stacks(Scene=[OURS])), "Assets"),
         (settings(stacks(Assets=["/Game/Gone.Gone"]), stacks(Scene=[OURS])), "Assets"),
         (settings(stacks(Assets=[]), stacks(Scene=[OURS])), "Assets"),
-        (f"{SECTION}ContentImportSettings={stacks(Assets=[OURS])}\n", "SceneImportSettings"),
-        (settings("(Unknown=1)", stacks(Scene=[OURS])), "ContentImportSettings"),
-        (SECTION, "ContentImportSettings, SceneImportSettings"),
-        ("", "ContentImportSettings, SceneImportSettings"),
-        (GOOD.replace(SECTION, "[/Script/Other]\n"), "ContentImportSettings"),
-        (GOOD + SECTION + "SceneImportSettings=()\n", "Scene"),
+        (f"{SECTION}ContentImportSettings={stacks(Assets=[OURS])}\n", "Import Into Level"),
+        (settings("(Unknown=1)", stacks(Scene=[OURS])), "Import Content"),
+        (SECTION, "Import Content, Import Into Level"),
+        ("", "Import Content, Import Into Level"),
+        (GOOD.replace(SECTION, "[/Script/Other]\n"), "Import Content"),
+        (GOOD + SECTION + "SceneImportSettings=()\n", "Import Into Level"),
+        (GOOD + SECTION.lower() + "sceneimportsettings=()\n", "Import Into Level"),
+        (GOOD + "!ContentImportSettings=ClearArray\n", "Import Content"),
+        (GOOD.replace('("Textures", (Pip', '("Tex (old)", (Other=1,Pip'), None),
+        (GOOD.replace('("Textures", (', '("Textures", (Per=((Pipelines=())),'), "Textures"),
     ],
 )
 def test_every_stack_must_end_with_the_pipeline(
-    diagnose: Diagnose, project: Path, content: str, named: str
+    diagnose: Diagnose, project: Path, content: str, named: str | None
 ) -> None:
     register()
     (project / "Config/DefaultEngine.ini").write_text(content, encoding="utf-8")
     result, lines = diagnose()
+    if named is None:
+        assert result is True
+        return
     (problem,) = problems(lines)
     assert result is False
     assert problem.startswith("ERROR Imports are NOT stopped before creation") and named in problem
@@ -121,14 +133,15 @@ def test_utf16_settings_are_read(diagnose: Diagnose, project: Path) -> None:
     assert "NOT stopped" in problems(diagnose()[1])[0]
 
 
-def test_fbx_files_that_bypass_interchange(diagnose: Diagnose, engine: Engine) -> None:
+@pytest.mark.parametrize("name", ["Enable", "FBX", "OBJ", "PNG", "TGA"])
+def test_files_that_bypass_interchange(diagnose: Diagnose, engine: Engine, name: str) -> None:
     register()
     module, _ = engine
-    module.__dict__["variables"] = {"Interchange.FeatureFlags.Import.FBX": False}
+    module.__dict__["variables"] = {f"Interchange.FeatureFlags.Import.{name}": False}
     result, lines = diagnose()
     (problem,) = problems(lines)
     assert result is False
-    assert problem.startswith("ERROR FBX files are not stopped before creation")
+    assert "not stopped before creation" in problem and problem.endswith(f"Import.{name}")
 
 
 def test_settings_problems(diagnose: Diagnose, project: Path) -> None:

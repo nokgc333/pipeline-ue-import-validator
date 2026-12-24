@@ -304,8 +304,13 @@ Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
   Interchange project settings. The format follows `BaseEngine.ini` of UE 5.1. Overrides for one user or platform
   are not seen;
 - requires this tool as the last pipeline of every stack, for content and for levels, because any stack can be chosen.
-  A stack that cannot be read or loaded counts as unprotected;
-- reports FBX imports as unprotected when `Interchange.FeatureFlags.Import.FBX` is off.
+  The same holds for the separate lists that newer versions keep for single translators;
+- treats settings that it cannot parse completely, and pipelines that it cannot load, as unprotected;
+- reports the switches `Interchange.FeatureFlags.Import.*` that are off for everything, FBX, OBJ, PNG or TGA. Confirm
+  on a real engine that these names still exist, because a missing one also reads as off.
+
+A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
+was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
 
 Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
