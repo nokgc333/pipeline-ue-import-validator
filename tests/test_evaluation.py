@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
+from time import perf_counter
 
 import pytest
 from pipeline_init.config.project import ConfigError
@@ -222,3 +223,27 @@ def test_loading_needs_every_file_but_only_with_a_tool_table(
     (tmp_path / "pipeline.toml").write_text("[", encoding="utf-8")
     with pytest.raises(ConfigError):
         load_configuration(tmp_path)
+
+
+def test_judging_and_loading_stay_within_their_time_limits(
+    configure: Configure, tmp_path: Path
+) -> None:
+    overrides = "".join(
+        f'[[tool.ue-import-validator.overrides]]\npath = "Content/**/F{index}*/**"\n'
+        f"[tool.ue-import-validator.overrides.static_mesh]\nmax_triangles = {index}\n"
+        for index in range(100)
+    )
+    configuration = configure(LIMITS + NAMING + overrides)
+
+    def fastest(action: Callable[[], object], repeat: int) -> float:
+        """Return milliseconds; the fastest run is the least disturbed by a busy machine."""
+        times = []
+        for _ in range(repeat):
+            start = perf_counter()
+            action()
+            times.append(perf_counter() - start)
+        return min(times) * 1000
+
+    facts = replace(BAD_MESH, source="tree_model_v003.fbx")  # the slowest path parses this name
+    assert fastest(lambda: evaluate(facts, configuration), 50) <= 10  # NFR-001
+    assert fastest(lambda: load_configuration(tmp_path), 5) <= 100  # NFR-002

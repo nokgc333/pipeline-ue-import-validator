@@ -276,6 +276,7 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 ## Milestones
 
 - **0.1.0:** TC-001–TC-014, TC-016–TC-020, TC-028–TC-032, TC-035 pass; facts work without UE.
+  TC-010 covers only the limit here: counting slots from engine data needs the adapter and is tested in 0.2.0.
 - **0.2.0:** TC-001–TC-036 pass and all required quality checks pass.
 - **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
   the README opening explicitly states UE 5.4+ is unverified.

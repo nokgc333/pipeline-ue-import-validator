@@ -4,13 +4,14 @@ English | [日本語](README.ja.md)
 
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
-Checks one asset at the moment it is imported into Unreal Engine, stops the import when it breaks a rule, and explains why.
+Being built to check one asset at the moment it is imported into Unreal Engine, stop the import when it breaks a rule, and explain why.
+This release runs the same checks from the command line only.
 
 ![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](docs/images/examples.svg)
 
 ## Status
 
-Pre-alpha. The checks, settings, messages and the command line work without Unreal Engine.
+0.1.0 is an alpha release. The checks, settings, messages and the command line work without Unreal Engine.
 **The part that runs inside Unreal Engine does not exist yet, so no import is stopped today.**
 
 **Nothing has been verified in Unreal Engine 5.4 or later.**

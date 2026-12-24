@@ -4,13 +4,14 @@
 
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
-Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、規則に違反していれば取り込みを止めて理由を示すツールです。
+Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、規則に違反していれば取り込みを止めて理由を示すツールを目指して、開発しています。
+この版でできるのは、同じ検査をコマンドで実行することだけです。
 
 ![check-factsで違反の見本を判定した端末の出力。各行に測定値・上限・直し方がある](docs/images/examples.svg)
 
 ## 状態
 
-プレアルファ。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
+0.1.0はアルファ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
 **Unreal Engineの中で動く部分はまだ無いため、現時点では取り込みを止めない。**
 
 **Unreal Engine 5.4以上では、まだ何も検証していない。**
