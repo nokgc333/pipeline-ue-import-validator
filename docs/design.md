@@ -226,7 +226,7 @@ Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source loca
 JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
 FR-011: show one notification per import, the first three findings and total, plus the message log.
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
-Escape unprintable characters in names, and show at most 100 characters of each.
+Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
 Without `PIPELINE_INIT_LANG`, choose the language as pipeline-init does: `LC_ALL`, `LC_MESSAGES`, `LANG`, then the Windows display language.
 Write only under `Saved/PipelineReports/ue-import-validator/`; retain the newest 100 reports.

@@ -21,7 +21,12 @@ from pipeline_ue_import_validator.core import (
     check_texture_size,
     check_triangles,
 )
-from pipeline_ue_import_validator.messages import describe, format_line, resolve_language
+from pipeline_ue_import_validator.messages import (
+    _windows_language,
+    describe,
+    format_line,
+    resolve_language,
+)
 
 FACTS = AssetFacts(
     kind=AssetKind.STATIC_MESH,
@@ -65,12 +70,12 @@ WIDE = replace(FACTS, size_px=(8192, 7))
 PREFIX = {"static_mesh": "SM_"}
 # facts, finding made by the real check, parts required in both languages
 CASES: list[tuple[AssetFacts, Finding, tuple[str, ...]]] = [
-    (FACTS, only(check_name(FACTS, PREFIX).findings), ("tree", "SM_", "SM_tree")),
-    (NAMED, only(check_name(NAMED, PREFIX).findings), ("SM_",)),
+    (FACTS, only(check_name(FACTS, PREFIX).findings), ('"tree"', '"SM_"', '"SM_tree"')),
+    (NAMED, only(check_name(NAMED, PREFIX).findings), ('"SM_"',)),
     (
         replace(FACTS, name="SM_a-b"),
         only(check_name(replace(FACTS, name="SM_a-b"), PREFIX).findings),
-        ("-", "A-Z a-z 0-9 _"),
+        ('"-"', "A-Z a-z 0-9 _"),
     ),
     (SMALL, only(check_size(SMALL, LIMITS).findings), ("0.5 cm", "1 cm")),
     (LARGE, only(check_size(LARGE, LIMITS).findings), ("18,000 cm", "5,000 cm")),
@@ -81,7 +86,7 @@ CASES: list[tuple[AssetFacts, Finding, tuple[str, ...]]] = [
     (COMPLEX, only(check_collision(COMPLEX, LIMITS).findings), ()),
     (SLOTS, only(check_material_slots(SLOTS, LIMITS).findings), ("6", "4")),
     (WIDE, only(check_texture_size(WIDE, LIMITS).findings), ("8,192 px", "4,096 px")),
-    (WIDE, only(check_power_of_two(WIDE, LIMITS).findings), ("8192x7 px",)),
+    (WIDE, only(check_power_of_two(WIDE, LIMITS).findings), ("8,192 x 7 px",)),
     (FACTS, unknown("UIV-S001"), ("UIV-S001",)),
 ]
 
@@ -95,8 +100,9 @@ def test_both_languages_state_values_and_remedy(
     for message in (english, japanese):
         assert message.text and message.remedy
         assert "{" not in message.text + message.remedy
+        shown = (message.text + message.remedy).replace("「", '"').replace("」", '"')
         for part in parts:
-            assert part in message.text + message.remedy
+            assert part in shown
     assert english.text.isascii() and english.remedy.isascii()
     assert english.text.endswith(".") and english.remedy.endswith(".")
     assert japanese.text.endswith("。") and japanese.remedy.endswith("。")
@@ -138,8 +144,10 @@ def test_too_small_and_too_large_are_told_apart() -> None:
         (100.004, 100.0, "100.004 cm (maximum 100 cm)"),
         (0.004, 0.001, "0.004 cm (maximum 0.001 cm)"),
         (100.00000000001, 100, "100.00000000001 cm (maximum 100 cm)"),
+        (5000.000000000001, 5000, "5,000.000000000001 cm (maximum 5,000 cm)"),
+        (5000.000000000001, 5000.0, "5,000.000000000001 cm (maximum 5,000 cm)"),
         (5e-300, 1e-300, "5e-300 cm (maximum 1e-300 cm)"),
-        (1e300, 1234.5, "1e+300 cm (maximum 1234.5 cm)"),
+        (1e300, 1234.5, "1e+300 cm (maximum 1,234.5 cm)"),
         (1.0, 0, "1 cm (maximum 0 cm)"),
     ],
 )
@@ -157,7 +165,13 @@ def test_names_cannot_break_the_line_or_the_encoding() -> None:
         line = format_line(finding, facts, "en")
         line.encode("utf-8")
         assert line.isprintable() and "\\n\\ud800\\u202e{x}" in line
-        assert len(line) < 600
+        assert len(line) < 400
+
+
+def test_suggested_names_are_never_cut() -> None:
+    facts = replace(FACTS, name="b" * 500)
+    finding = only(check_name(facts, PREFIX).findings)
+    assert f'"SM_{"b" * 500}"' in describe(finding, facts, "en").remedy
 
 
 @pytest.mark.parametrize(
@@ -187,4 +201,4 @@ def test_windows_display_language(monkeypatch: pytest.MonkeyPatch) -> None:
         assert resolve_language({"LANG": "C"}, "win32") == "en"
         assert resolve_language({}, "darwin") == "en"
     monkeypatch.undo()
-    assert resolve_language({}, "win32") == "en" or sys.platform == "win32"
+    assert (_windows_language() > 0) is (sys.platform == "win32")

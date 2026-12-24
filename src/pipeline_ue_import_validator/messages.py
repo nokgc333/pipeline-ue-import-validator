@@ -106,11 +106,11 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
     "UIV-C001 complex": {
         "en": (
             "The render mesh is used as its collision (required: simple shapes).",
-            "Add a simple collision shape and turn off complex-as-simple collision.",
+            "Turn off complex-as-simple collision, and add a simple shape if there is none.",
         ),
         "ja": (
             "描画用のメッシュを、そのままコリジョンに使っています（単純な形が必要）。",
-            "単純なコリジョンの形を足し、複雑な形を単純な形として使う設定を切ってください。",
+            "複雑な形を単純な形として使う設定を切り、単純な形が無ければ足してください。",
         ),
     },
     "UIV-T001": {
@@ -182,7 +182,8 @@ def _sizes(measured: float, limit: float) -> tuple[str, str]:
                 shown = [f"{value:,.{digits}f}".rstrip("0").rstrip(".") for value in pair]
                 if shown[0] != shown[1]:
                     return shown[0], shown[1]
-    return repr(measured), repr(limit)
+    exact = [f"{value:,}".removesuffix(".0") for value in pair]
+    return exact[0], exact[1]
 
 
 def _variant(finding: Finding, facts: AssetFacts) -> str:
@@ -207,13 +208,15 @@ def describe(finding: Finding, facts: AssetFacts, language: Language) -> Message
             values = _sizes(measured, limit)
         else:
             values = (f"{measured:,}", f"{limit:,}")
+    elif finding.rule_id == "UIV-T002" and facts.size_px is not None:
+        values = (" x ".join(f"{edge:,}" for edge in facts.size_px), str(limit))
     else:
         values = (_printable(str(measured)), _printable(str(limit)))
     text, remedy = _CATALOG[key][language]
     parts = {
         "measured": values[0],
         "limit": values[1],
-        "suggestion": _printable(finding.suggestion or ""),
+        "suggestion": finding.suggestion or "",  # valid ASCII; a cut name would mislead
     }
     return Message(text.format(**parts), remedy.format(**parts))
 
