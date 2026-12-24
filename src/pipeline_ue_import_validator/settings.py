@@ -69,7 +69,9 @@ def _tool_table(project: Project) -> object:
 
 
 @dataclass(frozen=True)
-class _Reader:
+class Reader:
+    """Validate values from one file; every failure names that file and the key."""
+
     source: str
 
     def fail(self, key: str, reason: str) -> NoReturn:
@@ -113,6 +115,21 @@ class _Reader:
         if not isinstance(value, str) or value not in ("error", "warning"):
             self.fail(key, "expected error or warning")
         return Severity(value)
+
+    def version(self, value: object, key: str) -> None:
+        """Accept major 1; warn at the caller of the loading function for a newer minor."""
+        name = key.rpartition(".")[2]
+        if not isinstance(value, str) or re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}", value) is None:
+            self.fail(key, f"expected {name} as an ASCII major.minor string")
+        major, minor = map(int, value.split("."))
+        if major != 1:
+            self.fail(key, f"expected {name} major 1")
+        if minor > 0:
+            warnings.warn(
+                f"{self.source}: {key}: newer minor {value}; reading it as 1.0",
+                ConfigWarning,
+                stacklevel=3,
+            )
 
     def limits(self, table: Mapping[str, object], key: str) -> LimitValues:
         """Validate each table; conflicts created only by merging overrides are checked later."""
@@ -161,21 +178,9 @@ def load_settings(project: Project) -> Settings | None:
     raw = _tool_table(project)
     if raw is _ABSENT:
         return None
-    reader = _Reader(str(project.root / "pipeline.toml"))
+    reader = Reader(str(project.root / "pipeline.toml"))
     table = reader.table(raw, BASE)
-    version = table.get("config_version")
-    key = f"{BASE}.config_version"
-    if not isinstance(version, str) or re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}", version) is None:
-        reader.fail(key, "expected config_version as an ASCII major.minor string")
-    major, minor = map(int, version.split("."))
-    if major != 1:
-        reader.fail(key, "expected config_version major 1")
-    if minor > 0:
-        warnings.warn(
-            f"{reader.source}: {key}: newer minor {version}; reading settings",
-            ConfigWarning,
-            stacklevel=2,
-        )
+    reader.version(table.get("config_version"), f"{BASE}.config_version")
     reader.table(table, BASE, _ROOT_KEYS | _FIELDS.keys())
     severity = reader.table(table.get("severity", {}), f"{BASE}.severity", _RULES | {"UIV-X002"})
     if "UIV-X002" in severity:

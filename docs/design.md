@@ -165,6 +165,9 @@ Read `asset_prefixes` and `content_root` from `Config/pipeline-init-unreal.json`
 `[dcc.unreal].content_root` takes precedence. Reject wrong JSON format or major version;
 warn on a newer minor. Missing JSON is a configuration error; advise enabling Unreal
 and running `pipeline-init init --add-missing`.
+Ignore other keys and asset kinds: pipeline-init owns this format and may extend it.
+Reject duplicate keys, prefixes outside 1-64 ASCII letters, digits, or `_`, and files over 1 MiB.
+`dcc("unreal").settings` is also absent from the frozen list; isolate it in one function (TC-018).
 
 ### IF-002: Tool configuration
 
