@@ -11,6 +11,7 @@
       "size_cm": [300, 300, 5000],
       "triangles": 50000,
       "lods": 3,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 4
@@ -24,6 +25,7 @@
       "size_cm": [1, 1, 1],
       "triangles": 300,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -37,6 +39,7 @@
       "size_cm": [4000, 3500, 2800],
       "triangles": 180000,
       "lods": 4,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -50,6 +53,7 @@
       "size_cm": [90, 90, 210],
       "triangles": 74000,
       "lods": 4,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 2

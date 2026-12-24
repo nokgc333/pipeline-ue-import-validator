@@ -67,13 +67,14 @@ def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
     tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     shapes = (tools.get_simple_collision_count(mesh), tools.get_convex_collision_count(mesh))
     # With Nanite, the ordinary triangle count belongs to the reduced fallback mesh.
-    nanite = tools.get_nanite_settings(mesh).enabled
+    nanite = bool(tools.get_nanite_settings(mesh).enabled)
     return {
         "size_cm": _geometry_size(mesh),
         "triangles": _count(mesh, "NaniteTriangles")
         if nanite
         else mesh.get_num_triangles(0) or None,
         "lods": mesh.get_num_lods() or None,
+        "nanite": nanite,
         "simple_collisions": sum(shapes) if min(shapes) >= 0 else None,  # negative: failed
         "complex_as_simple": tools.get_collision_complexity(mesh)
         == unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE,
@@ -83,9 +84,12 @@ def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
 
 def _measure_skeletal_mesh(mesh: Any) -> dict[str, Any]:
     half = mesh.get_imported_bounds().box_extent
+    # UE 5.4 has no such setting, because Nanite for skeletal meshes came later.
+    nanite = hasattr(mesh, "nanite_settings") and bool(mesh.nanite_settings.enabled)
     return {
         "size_cm": (half.x * 2, half.y * 2, half.z * 2),
-        "triangles": _count(mesh, "Triangles"),
+        "triangles": _count(mesh, "NaniteTriangles" if nanite else "Triangles"),
+        "nanite": nanite,
         "lods": unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh) or None,
         "material_slots": len(mesh.get_editor_property("materials")),
     }

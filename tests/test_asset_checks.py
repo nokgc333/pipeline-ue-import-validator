@@ -163,6 +163,28 @@ def test_nanite_counts_its_own_triangles(validate: Any) -> None:
         assert validate(asset)[0] is expected
 
 
+@pytest.mark.parametrize("make", [static_mesh, skeletal_mesh])
+def test_nanite_has_its_own_rules(validate: Any, project: Path, make: Any) -> None:
+    toml = project / "pipeline.toml"
+    text = toml.read_text(encoding="utf-8")
+    for line in ("max_triangles = 50000\n", "max_triangles = 80000\n"):
+        assert line in text
+        text = text.replace(line, f"{line}nanite_max_triangles = 9000000\n")
+    skeletal = "[tool.ue-import-validator.skeletal_mesh]\n"
+    toml.write_text(text.replace(skeletal, f"{skeletal}min_lods = 3\n"), encoding="utf-8")
+
+    def judge(nanite: bool, count: str) -> list[str]:
+        asset = make(tags={"NaniteTriangles": count, "Triangles": count})
+        asset.values |= {"nanite": nanite, "lods": 1, "triangles": [int(count)]}
+        if make is skeletal_mesh:
+            asset.nanite_settings = fake.MeshNaniteSettings(nanite)
+        return [text.split()[1] for _, text in validate(asset)[1]]
+
+    assert judge(True, "9000000") == []
+    assert judge(True, "9000001") == ["UIV-P001"]
+    assert sorted(judge(False, "9000000")) == ["UIV-L001", "UIV-P001"]
+
+
 def test_assets_without_rules_are_not_touched(imported: Any, validate: Any) -> None:
     for asset in (
         fake.TextureLightProfile("/Game/Props/lamp"),

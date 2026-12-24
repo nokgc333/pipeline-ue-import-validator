@@ -18,7 +18,13 @@ from pipeline_init.errors import PipelineInitError
 from .core.model import AssetKind, Severity
 
 LimitValues = Mapping[AssetKind, Mapping[str, int | float | bool]]
-_COUNTS = {"max_triangles", "min_lods", "lod_required_above_triangles", "max_material_slots"}
+_COUNTS = {
+    "max_triangles",
+    "nanite_max_triangles",
+    "min_lods",
+    "lod_required_above_triangles",
+    "max_material_slots",
+}
 _SIZES = {"min_size_cm", "max_size_cm"}
 _FLAGS = {"require_collision", "allow_complex_as_simple"}
 _FIELDS = {

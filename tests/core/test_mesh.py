@@ -83,6 +83,7 @@ def test_lods(
         name="SK_A",
         path="Content/A",
         lods=lods,
+        nanite=False,
         triangles=triangles,
         polygons=polygons,
     )
