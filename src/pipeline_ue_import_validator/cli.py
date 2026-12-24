@@ -1,6 +1,7 @@
 """Show the configuration and judge asset facts from a terminal, without Unreal Engine."""
 
 import argparse
+import errno
 import json
 import os
 import sys
@@ -43,7 +44,9 @@ def _write(stream: TextIO | None, lines: Sequence[str]) -> None:
     try:
         stream.write(text.encode(encoding, "backslashreplace").decode(encoding))
         stream.flush()
-    except BrokenPipeError:
+    except OSError as error:
+        if error.errno not in (errno.EPIPE, errno.EINVAL):  # Windows uses EINVAL for a broken pipe
+            raise
         nowhere = os.open(os.devnull, os.O_WRONLY)  # or Python fails again when it exits
         os.dup2(nowhere, stream.fileno())
         os.close(nowhere)

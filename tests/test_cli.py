@@ -1,5 +1,6 @@
 """Run the two commands as a user would, and check exit codes, output and input errors."""
 
+import errno
 import io
 import json
 import os
@@ -339,8 +340,6 @@ def test_missing_or_broken_streams_keep_the_exit_code(
     start = f"import sys; sys.{closed} = None; from pipeline_ue_import_validator.cli import main; "
     program = [sys.executable, "-c", start + "sys.exit(main())", *command.split()]
     assert subprocess.run(program, capture_output=True, timeout=60).returncode == expected
-    if sys.platform == "win32":
-        return  # Windows reports a broken pipe as another error
     reader, writer = os.pipe()
     os.close(reader)
     try:
@@ -357,7 +356,7 @@ def test_broken_pipe_is_silenced_but_other_write_errors_are_not(
     run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Broken(io.TextIOWrapper):
-        error: OSError = BrokenPipeError()
+        error: OSError = OSError(errno.EINVAL, "broken pipe on Windows")
 
         def write(self, text: str, /) -> int:
             raise self.error
@@ -367,7 +366,7 @@ def test_broken_pipe_is_silenced_but_other_write_errors_are_not(
         stream = Broken(raw, encoding="utf-8")
         monkeypatch.setattr(sys, "stdout", stream)
         assert cli.main(["check-facts", file]) == 0
-        stream.error = OSError("no space left")
+        stream.error = OSError(errno.ENOSPC, "no space left")
         assert cli.main(["check-facts", file]) == 5
         stream.detach()
     monkeypatch.setattr(sys, "stdout", None)
