@@ -4,6 +4,7 @@ Function names follow the UE 5.5 Python reference and are not verified in a real
 """
 
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,16 @@ from ..core.model import AssetFacts, AssetKind, Stage
 from ..core.naming import plan_name
 from ..evaluation import Configuration, source_asset
 from ..image_header import read_image_size
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """An asset that would be created; its facts already have the name that it should get."""
+
+    node: Any
+    name: str
+    folder: str
+    facts: AssetFacts
 
 
 def _kind(node: Any) -> AssetKind | None:
@@ -66,19 +77,19 @@ def _polygons(container: Any, factory: Any) -> int | None:
     return sum(known) if known else None
 
 
-def asset_path(base: str, sub_path: str | None, name: str) -> str:
+def asset_path(folder: str, name: str) -> str:
     """Convert a content folder such as ``/Game/Props`` to a project-relative asset path.
 
     A plugin is assumed to be directly under Plugins, because its real folder is not known here.
     """
-    mount, *folders = [part for part in f"{base}/{sub_path or ''}".split("/") if part]
+    mount, *folders = [part for part in folder.split("/") if part]
     root = ["Content"] if mount == "Game" else ["Plugins", mount, "Content"]
     return "/".join([*root, *folders, f"{name}.uasset"])
 
 
-def collect_facts(
+def collect(
     container: Any, files: Sequence[str], base_path: str, configuration: Configuration
-) -> Iterator[AssetFacts]:
+) -> Iterator[Candidate]:
     """Yield what is known before creation about each asset that would be created.
 
     Sizes, collisions and final LODs are left unknown; the check after creation measures them.
@@ -93,7 +104,9 @@ def collect_facts(
     # With several sources, nothing tells which of them an asset comes from.
     source = base_name(files[0]) if len(files) == 1 else None
     for node, kind in found:
-        name = node.get_asset_name()
+        original = name = str(node.get_asset_name())
+        parts = f"{base_path}/{node.get_custom_sub_path() or ''}".split("/")
+        folder = "/" + "/".join(part for part in parts if part)
         prefix = configuration.unreal.prefixes.get(kind)
         if configuration.settings.new_asset == "assign" and prefix is not None:
             single = kinds.count(kind) == 1
@@ -101,11 +114,11 @@ def collect_facts(
                 name, prefix, source_asset(configuration.project, source) if single else None
             )
         mesh = kind in (AssetKind.STATIC_MESH, AssetKind.SKELETAL_MESH)
-        yield AssetFacts(
+        facts = AssetFacts(
             kind=kind,
             stage=Stage.PRE_CREATION,
             name=name,
-            path=asset_path(base_path, node.get_custom_sub_path(), name),
+            path=asset_path(folder, name),
             source=source,
             polygons=_polygons(container, node) if mesh else None,
             material_slots=(
@@ -117,6 +130,7 @@ def collect_facts(
                 else None
             ),
         )
+        yield Candidate(node, original, folder, facts)
 
 
 def disable_all(container: Any) -> bool:

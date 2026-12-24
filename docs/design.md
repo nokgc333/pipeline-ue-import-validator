@@ -262,8 +262,14 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 
 - reads the name, material slots and source polygons of LOD0, and the size of a directly imported PNG or TGA.
   Bounding boxes, collisions and LOD counts can still change, so they stay unknown until after creation;
-- does not judge names yet. The pipeline is not told whether it is a reimport, and a reimport keeps the name of
-  the existing asset (UE 5.1 `InterchangeTaskCreateAsset.cpp`). The check after creation judges the final name;
+- assigns names (`unreal_adapter/assignment.py`) after every other check passed. It cannot see whether it runs for a
+  reimport, so it asks the asset registry for the destination folder. If an asset there has a source file of the
+  same name, the import may be a reimport, and only the check after creation judges the name;
+- on such an import it still sets the name, which matters when a file is imported again as a new asset. In a real
+  reimport, UE 5.1 restores the name of the existing asset (`InterchangeTaskCreateAsset.cpp`);
+- stops a new import with UIV-N001 when the name belongs to another asset or occurs twice in the import. An asset
+  from the same source file is replaced, as the engine does with an equal name;
+- neither assigns nor judges names while the registry is still loading, because it could miss an existing asset;
 - matches overrides, exclusions and exceptions against the name that a new asset should get. On a reimport of an
   asset with another name, a pattern for that exact name does not match;
 - counts source polygons. The engine may drop zero-area polygons, so a mesh just above the limit can be stopped
@@ -311,8 +317,6 @@ Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
 
 A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
 was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
-
-Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
 

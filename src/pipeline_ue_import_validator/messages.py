@@ -23,6 +23,16 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
             "「{limit}」に、半角英数字と_の名前を続けてください。",
         ),
     },
+    "UIV-N001 taken": {
+        "en": (
+            'The name should become "{limit}", but another asset already has it.',
+            "Rename the source file or import into another folder.",
+        ),
+        "ja": (
+            "名前を「{limit}」にできません（既に別のアセットが使っています）。",
+            "元ファイルの名前を変えるか、別のフォルダーに取り込んでください。",
+        ),
+    },
     "UIV-N001 suggestion": {
         "en": (
             'The name is "{measured}", but it must be "{limit}" followed by more characters.',
@@ -187,6 +197,10 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "en": "WARNING The import checks are disabled by {detail}.",
         "ja": "WARNING {detail}により、取り込みの検査は無効です。",
     },
+    "assigned": {
+        "en": "Name for a new asset: {detail}",
+        "ja": "新しいアセットの名前: {detail}",
+    },
     "engine": {
         "en": "OK Unreal Engine {detail}",
         "ja": "OK Unreal Engine {detail}",
@@ -293,6 +307,8 @@ def _sizes(measured: float, limit: float) -> tuple[str, str]:
 def _variant(finding: Finding, facts: AssetFacts) -> str:
     """Return the suffix of the catalog key for rules that need more than one wording."""
     match finding.rule_id:
+        case "UIV-N001" if finding.limit == facts.name != finding.measured:
+            return " taken"
         case "UIV-N001" if finding.suggestion is not None:
             return " suggestion"
         case "UIV-C001" if finding.measured == "complex_as_simple":
