@@ -12,7 +12,8 @@ This release runs the same checks from the command line only.
 ## Status
 
 0.1.0 is an alpha release. The checks, settings, messages and the command line work without Unreal Engine.
-**The part that runs inside Unreal Engine does not exist yet, so no import is stopped today.**
+**0.1.0 has no part that runs inside Unreal Engine, so it does not stop any import.**
+The source here contains the first piece of that part, tested only against a fake engine.
 
 **Nothing has been verified in Unreal Engine 5.4 or later.**
 The [design document](docs/design.md) lists what was only read in engine source or documentation.

@@ -72,7 +72,7 @@ def is_checked(facts: AssetFacts, configuration: Configuration) -> bool:
     return bare != Limits()
 
 
-def _source_asset(project: pipeline_init.Project, source: str | None) -> str | None:
+def source_asset(project: pipeline_init.Project, source: str | None) -> str | None:
     """Return the asset token of a source name, or None when the ruleset does not give one."""
     if source is None:
         return None
@@ -112,7 +112,7 @@ def evaluate(facts: AssetFacts, configuration: Configuration) -> Verdict:
     limits = resolve_limits(settings, facts.kind, facts.path)
     verdicts = [check(facts, limits) for check in _LIMIT_CHECKS]
     if settings.new_asset is not None:
-        base = _source_asset(configuration.project, facts.source)
+        base = source_asset(configuration.project, facts.source)
         verdicts.append(check_name(facts, configuration.unreal.prefixes, base))
     verdict = Verdict(
         tuple(finding for one in verdicts for finding in one.findings),

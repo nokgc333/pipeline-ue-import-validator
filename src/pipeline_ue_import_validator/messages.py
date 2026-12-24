@@ -166,6 +166,30 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
 }
 
 
+_NOTICES: dict[str, dict[Language, str]] = {
+    "stopped": {
+        "en": "Import stopped: {detail}",
+        "ja": "取り込みを止めました: {detail}",
+    },
+    "not stopped": {
+        "en": "The import could not be stopped. Do not submit its assets: {detail}",
+        "ja": "取り込みを止められませんでした。できたアセットを提出しないでください: {detail}",
+    },
+    "internal": {
+        "en": "ERROR internal error: {detail}",
+        "ja": "ERROR 内部エラー: {detail}",
+    },
+    "disabled": {
+        "en": "WARNING The import checks are disabled by {detail}.",
+        "ja": "WARNING {detail}により、取り込みの検査は無効です。",
+    },
+    "no report": {
+        "en": "WARNING The report file could not be written: {detail}",
+        "ja": "WARNING 結果のファイルを書けませんでした: {detail}",
+    },
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Message:
     """Hold one explained finding; both parts are single printable lines."""
@@ -229,6 +253,11 @@ def describe(finding: Finding, facts: AssetFacts, language: Language) -> Message
         "suggestion": finding.suggestion or "",  # valid ASCII; a cut name would mislead
     }
     return Message(text.format(**parts), remedy.format(**parts))
+
+
+def notice(key: str, language: Language, *, detail: str) -> str:
+    """Return a line about the import itself, not about one asset."""
+    return _NOTICES[key][language].format(detail=detail)
 
 
 def format_line(finding: Finding, facts: AssetFacts, language: Language) -> str:
