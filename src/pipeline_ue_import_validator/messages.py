@@ -66,21 +66,21 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
     "UIV-P001": {
         "en": (
             "It has {measured} triangles (maximum {limit}).",
-            "Reduce the source mesh, or ask your technical artist to review the limit.",
+            "Reduce the source mesh, or ask your technical artist for an exception.",
         ),
         "ja": (
             "三角形が{measured}あります（上限{limit}）。",
-            "元のメッシュを減らすか、TAに上限の見直しを相談してください。",
+            "元のメッシュを減らすか、TAに例外を申請してください。",
         ),
     },
     "UIV-P001 polygons": {
         "en": (
             "It has at least {measured} triangles (maximum {limit}).",
-            "Reduce the source mesh, or ask your technical artist to review the limit.",
+            "Reduce the source mesh, or ask your technical artist for an exception.",
         ),
         "ja": (
             "三角形が{measured}以上あります（上限{limit}）。",
-            "元のメッシュを減らすか、TAに上限の見直しを相談してください。",
+            "元のメッシュを減らすか、TAに例外を申請してください。",
         ),
     },
     "UIV-L001": {
@@ -141,6 +141,16 @@ _CATALOG: dict[str, dict[Language, tuple[str, str]]] = {
         "ja": (
             "マテリアルの枠が{measured}個あります（上限{limit}個）。",
             "元ファイルでマテリアルをまとめてから、取り込み直してください。",
+        ),
+    },
+    "UIV-X001": {
+        "en": (
+            "The exception for {limit} has no effect (missing in pipeline.toml: {measured}).",
+            "Ask your technical artist to complete or remove the exception.",
+        ),
+        "ja": (
+            "{limit}の例外が効いていません（pipeline.tomlに足りない項目: {measured}）。",
+            "例外の項目を埋めるか、例外を消すよう、TAに依頼してください。",
         ),
     },
     "UIV-X002": {

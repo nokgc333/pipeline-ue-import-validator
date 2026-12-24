@@ -86,6 +86,13 @@ def _config_lines(configuration: Configuration) -> Iterator[str]:
     for index, override in enumerate(settings.overrides):
         yield f"overrides[{index}].path: {override.path}"
         yield from _limit_lines(override.limits, f"overrides[{index}].")
+    for index, item in enumerate(settings.exceptions):
+        state = f"until {item.expires}" if item.expires else "no end date"
+        if item.missing:
+            state = f"no effect: {', '.join(item.missing)} missing"
+        elif item.is_expired(configuration.today):
+            state += ", expired"
+        yield f"exceptions[{index}]: {item.rule} {item.path} ({state})"
 
 
 def _unchecked_reason(

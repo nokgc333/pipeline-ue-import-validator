@@ -7,6 +7,7 @@ import unicodedata
 import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from types import MappingProxyType
 from typing import Literal, NoReturn, cast
 
@@ -29,7 +30,16 @@ _RULES = {
     f"UIV-{rule}"
     for rule in ("N001", "N002", "S001", "P001", "L001", "C001", "T001", "T002", "M001", "X001")
 }
-_ROOT_KEYS = {"config_version", "on_unknown", "exclude", "severity", "naming", "overrides"}
+_EXCEPTABLE = _RULES - {"UIV-X001"}
+_ROOT_KEYS = {
+    "config_version",
+    "on_unknown",
+    "exclude",
+    "severity",
+    "naming",
+    "overrides",
+    "exceptions",
+}
 BASE = "tool.ue-import-validator"
 _ABSENT = object()
 _MAX_BYTES = 1024 * 1024
@@ -49,6 +59,26 @@ class Override:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PathException:
+    """Allow one rule to be broken at matching paths, through the end of the expiry date."""
+
+    path: str
+    rule: str
+    reason: str
+    approver: str
+    expires: date | None
+
+    @property
+    def missing(self) -> tuple[str, ...]:
+        """Return the review keys without any letter or digit; then the exception has no effect."""
+        review = {"reason": self.reason, "approver": self.approver}
+        return tuple(key for key, value in review.items() if not any(map(str.isalnum, value)))
+
+    def is_expired(self, today: date) -> bool:
+        return self.expires is not None and today > self.expires
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
     """Hold validated immutable settings; absent limits remain unconfigured.
 
@@ -62,6 +92,7 @@ class Settings:
     new_asset: Literal["assign", "check"] | None = None
     limits: LimitValues = field(default_factory=lambda: MappingProxyType({}))
     overrides: tuple[Override, ...] = ()
+    exceptions: tuple[PathException, ...] = ()
 
 
 def limit_key(kind: AssetKind, name: str) -> str:
@@ -115,13 +146,9 @@ class Reader:
         table = cast(Mapping[str, object], value)
         for name in table:
             if allowed is not None and name not in allowed:
-                reason = (
-                    "exceptions are not supported yet and would have no effect"
-                    if name == "exceptions"
-                    else "unknown key; expected a supported key"
-                )
                 bare = re.fullmatch(r"[A-Za-z0-9_-]+", name)
-                self.fail(f"{key}.{name if bare else json.dumps(name, ensure_ascii=False)}", reason)
+                location = f"{key}.{name if bare else json.dumps(name, ensure_ascii=False)}"
+                self.fail(location, "unknown key; expected a supported key")
         return table
 
     def array(self, value: object, key: str) -> tuple[object, ...]:
@@ -160,6 +187,23 @@ class Reader:
                 ConfigWarning,
                 stacklevel=3,
             )
+
+    def exception(self, value: object, key: str) -> PathException:
+        """Accept a missing reason or approver: evaluation reports it as UIV-X001."""
+        table = self.table(value, key, {"path", "rule", "reason", "approver", "expires"})
+        path, rule = self.path(table.get("path"), f"{key}.path"), table.get("rule")
+        if not isinstance(rule, str) or rule not in _EXCEPTABLE:
+            self.fail(f"{key}.rule", f"expected one of: {', '.join(sorted(_EXCEPTABLE))}")
+        review = {}
+        for name in ("reason", "approver"):
+            text = table.get(name, "")
+            if not isinstance(text, str) or len(text) > 1024:
+                self.fail(f"{key}.{name}", "expected a string of at most 1024 characters")
+            review[name] = text
+        expires = table.get("expires")
+        if expires is not None and type(expires) is not date:
+            self.fail(f"{key}.expires", "expected a date without a time or quotes: 2027-03-31")
+        return PathException(path=path, rule=rule, expires=expires, **review)
 
     def limits(self, table: Mapping[str, object], key: str) -> LimitValues:
         """Validate each table; conflicts created only by merging overrides are checked later."""
@@ -231,6 +275,7 @@ def load_settings(project: Project) -> Settings | None:
                 limits=reader.limits(entry, location),
             )
         )
+    exceptions = reader.array(table.get("exceptions", ()), f"{BASE}.exceptions")
     exclude = reader.array(table.get("exclude", ()), f"{BASE}.exclude")
     severities = {
         name: reader.severity(value, f"{BASE}.severity.{name}") for name, value in severity.items()
@@ -245,4 +290,8 @@ def load_settings(project: Project) -> Settings | None:
         new_asset=cast(Literal["assign", "check"] | None, naming),
         limits=reader.limits(table, BASE),
         overrides=tuple(overrides),
+        exceptions=tuple(
+            reader.exception(value, f"{BASE}.exceptions[{index}]")
+            for index, value in enumerate(exceptions)
+        ),
     )

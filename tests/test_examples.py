@@ -44,6 +44,9 @@ def test_each_example_gets_exactly_the_expected_rules() -> None:
     for facts in passing:
         assert is_checked(facts, configuration)
         assert evaluate(facts, configuration) == Verdict(), facts.name
+    without = replace(configuration, settings=replace(configuration.settings, exceptions=()))
+    needed = [facts.name for facts in passing if evaluate(facts, without).findings]
+    assert needed == ["SM_statue"]
     found = {
         facts.name: {finding.rule_id for finding in evaluate(facts, configuration).findings}
         for facts in load_facts(EXAMPLES / "violations.json")

@@ -38,3 +38,11 @@ power_of_two = true
 [[tool.ue-import-validator.overrides]]
 path = "Content/Environments/Landmarks/**"
 static_mesh = { max_triangles = 200000 }
+
+# An exception allows one rule to be broken. It needs a reason and an approver to work.
+[[tool.ue-import-validator.exceptions]]
+path = "Content/Props/SM_statue.uasset"
+rule = "UIV-P001"
+reason = "Seen up close in the opening scene"
+approver = "Lead technical artist"
+# expires = 2027-03-31  # optional: the last day on which the exception works

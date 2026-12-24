@@ -68,6 +68,13 @@ COMPLEX = replace(FACTS, complex_as_simple=True)
 SLOTS = replace(FACTS, material_slots=6)
 WIDE = replace(FACTS, size_px=(8192, 7))
 PREFIX = {"static_mesh": "SM_"}
+INCOMPLETE = Finding(
+    rule_id="UIV-X001",
+    severity=Severity.WARNING,
+    path=FACTS.path,
+    measured="exceptions[2].reason, exceptions[2].approver",
+    limit="UIV-P001",
+)
 # facts, finding made by the real check, parts required in both languages
 CASES: list[tuple[AssetFacts, Finding, tuple[str, ...]]] = [
     (FACTS, only(check_name(FACTS, PREFIX).findings), ('"tree"', '"SM_"', '"SM_tree"')),
@@ -88,6 +95,7 @@ CASES: list[tuple[AssetFacts, Finding, tuple[str, ...]]] = [
     (WIDE, only(check_texture_size(WIDE, LIMITS).findings), ("8,192 px", "4,096 px")),
     (WIDE, only(check_power_of_two(WIDE, LIMITS).findings), ("8,192 x 7 px",)),
     (FACTS, unknown("UIV-S001"), ("UIV-S001",)),
+    (FACTS, INCOMPLETE, ("UIV-P001", "exceptions[2].reason, exceptions[2].approver")),
 ]
 
 
@@ -110,8 +118,8 @@ def test_both_languages_state_values_and_remedy(
 
 def test_every_rule_that_can_be_reported_is_covered() -> None:
     rules = {finding.rule_id for _, finding, _ in CASES}
-    names = ("N001", "N002", "S001", "P001", "L001", "C001", "T001", "T002", "M001", "X002")
-    assert rules == {f"UIV-{name}" for name in names}
+    names = "N001 N002 S001 P001 L001 C001 T001 T002 M001 X001 X002"
+    assert rules == {f"UIV-{name}" for name in names.split()}
 
 
 def test_exact_wording_and_line() -> None:
