@@ -157,7 +157,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
         description="Judge Unreal Engine assets by the rules in pipeline.toml.",
-        epilog="Exit codes: 0 no error, 1 blocked assets, 2 usage, 3 configuration, 5 internal error.",
+        epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, 5 internal error.",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
