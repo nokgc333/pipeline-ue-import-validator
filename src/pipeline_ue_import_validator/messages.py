@@ -164,9 +164,9 @@ class Message:
     remedy: str
 
 
-def _printable(text: str) -> str:
+def printable(text: str, longest: int | None = _MAX_TEXT) -> str:
     """Escape characters that could break a line, reorder text or fail to encode; cap length."""
-    shown = text if len(text) <= _MAX_TEXT else text[: _MAX_TEXT - 3] + "..."
+    shown = text if longest is None or len(text) <= longest else text[: longest - 3] + "..."
     return "".join(
         char if char.isprintable() else char.encode("unicode_escape").decode("ascii")
         for char in shown
@@ -211,7 +211,7 @@ def describe(finding: Finding, facts: AssetFacts, language: Language) -> Message
     elif finding.rule_id == "UIV-T002" and facts.size_px is not None:
         values = (" x ".join(f"{edge:,}" for edge in facts.size_px), str(limit))
     else:
-        values = (_printable(str(measured)), _printable(str(limit)))
+        values = (printable(str(measured)), printable(str(limit)))
     text, remedy = _CATALOG[key][language]
     parts = {
         "measured": values[0],
@@ -225,7 +225,7 @@ def format_line(finding: Finding, facts: AssetFacts, language: Language) -> str:
     """Return one printable line that starts with ERROR or WARNING, the rule and the name."""
     message = describe(finding, facts, language)
     gap = " " if language == "en" else ""
-    head = f"{finding.severity.upper()} {finding.rule_id} {_printable(facts.name)}: "
+    head = f"{finding.severity.upper()} {finding.rule_id} {printable(facts.name)}: "
     return head + message.text + gap + message.remedy
 
 
