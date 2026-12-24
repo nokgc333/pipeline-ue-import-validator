@@ -11,7 +11,14 @@ from time import perf_counter
 import pytest
 from pipeline_init.config.project import ConfigError
 
-from pipeline_ue_import_validator.core import AssetFacts, AssetKind, Outcome, Severity, Stage
+from pipeline_ue_import_validator.core import (
+    AssetFacts,
+    AssetKind,
+    Outcome,
+    Severity,
+    Stage,
+    Verdict,
+)
 from pipeline_ue_import_validator.evaluation import Configuration, evaluate, load_configuration
 from pipeline_ue_import_validator.settings import SettingsError
 
@@ -282,6 +289,8 @@ def test_exception_works_until_the_end_of_its_last_day(configure: Configure) -> 
     [
         ('approver = "a"\n', "exceptions[0].reason"),
         ('reason = "r"\napprover = " "\n', "exceptions[0].approver"),
+        ('reason = "r"\napprover = "\\u200B"\n', "exceptions[0].approver"),
+        ('reason = "-"\napprover = "担当"\n', "exceptions[0].reason"),
         ("expires = 2000-01-01\n", "exceptions[0].reason, exceptions[0].approver"),
     ],
 )
@@ -305,6 +314,14 @@ def test_incomplete_exception_has_no_effect_and_is_reported(
     assert evaluate(replace(GOOD_MESH, path="Content/x.uasset"), configuration).findings == ()
     strict = '[tool.ue-import-validator.severity]\n"UIV-X001" = "error"\n'
     assert evaluate(GOOD_MESH, configure(tool + strict)).outcome is Outcome.BLOCK
+
+
+def test_unchecked_assets_get_no_exception_warning(configure: Configure) -> None:
+    strict = '[tool.ue-import-validator.severity]\n"UIV-X001" = "error"\n'
+    incomplete = exception("UIV-P001", path="Content/**", more='reason = "r"\n')
+    material = replace(GOOD_MESH, kind=AssetKind.MATERIAL)
+    assert evaluate(material, configure(LIMITS + incomplete + strict)) == Verdict()
+    assert evaluate(GOOD_MESH, configure(incomplete + strict)) == Verdict()
 
 
 def test_exception_never_hides_an_unknown_measurement(configure: Configure) -> None:

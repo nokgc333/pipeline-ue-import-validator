@@ -215,6 +215,7 @@ Overrides merge key by key. A minimum above the maximum that appears only after 
 An exception lasts through its `expires` date in local time; without a date it has no end. It can name the rules N001-T002 and M001,
 not UIV-X001 or UIV-X002: it allows a known violation, not a missing measurement. An expired exception simply stops working.
 UIV-X001 is reported for every checked asset that matches the path of an incomplete exception, even if no limit is broken.
+A reason or approver without any letter or digit counts as missing.
 Missing reason/approver or an expired exception must not suppress a finding (RULE-006).
 Keep UIV exceptions here: `pipeline-exceptions.toml` accepts only PI IDs.
 Reject unknown keys, wrong types, negative numbers, and inverted ranges with file/key locations.

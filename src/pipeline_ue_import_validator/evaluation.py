@@ -100,12 +100,14 @@ def _unknown_findings(facts: AssetFacts, verdict: Verdict, settings: Settings) -
 def evaluate(facts: AssetFacts, configuration: Configuration) -> Verdict:
     """Combine every configured check for one asset into a single verdict.
 
-    Excluded assets pass unchecked. Before creation, undecided rules are only listed. After
-    creation there is no later chance to measure, so each also becomes a UIV-X002 finding with
-    the on_unknown severity; the outcome is then never a pass.
+    Assets that are excluded or have no rule return an empty verdict. Before creation, undecided
+    rules are only listed. After creation there is no later chance to measure, so each also
+    becomes a UIV-X002 finding with the on_unknown severity; the outcome is then never a pass.
     """
     settings = configuration.settings
     if is_excluded(configuration.project, settings, facts.path):
+        return Verdict()
+    if not is_checked(facts, configuration):
         return Verdict()
     limits = resolve_limits(settings, facts.kind, facts.path)
     verdicts = [check(facts, limits) for check in _LIMIT_CHECKS]

@@ -70,9 +70,9 @@ class PathException:
 
     @property
     def missing(self) -> tuple[str, ...]:
-        """Return the required review keys that are blank; then the exception has no effect."""
+        """Return the review keys without any letter or digit; then the exception has no effect."""
         review = {"reason": self.reason, "approver": self.approver}
-        return tuple(key for key, value in review.items() if not value.strip())
+        return tuple(key for key, value in review.items() if not any(map(str.isalnum, value)))
 
     def is_expired(self, today: date) -> bool:
         return self.expires is not None and today > self.expires
