@@ -163,9 +163,16 @@ def test_a_locked_old_report_does_not_lose_the_new_one(
     monkeypatch.setattr(Path, "unlink", locked)
     assert write_report(tmp_path, {}, NOW + timedelta(days=1)).exists()
 
+    def unreadable(*_: object) -> None:
+        raise PermissionError("cannot list")
 
+    monkeypatch.setattr(report, "_own_reports", unreadable)
+    assert write_report(tmp_path, {}, NOW + timedelta(days=2)).exists()
+
+
+@pytest.mark.parametrize("error", [OSError("no space left"), KeyboardInterrupt()])
 def test_failed_write_leaves_no_partial_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
 ) -> None:
     with pytest.raises(TypeError):
         write_report(tmp_path, {"bad": object()}, NOW)
@@ -175,13 +182,13 @@ def test_failed_write_leaves_no_partial_file(
         def write(self, text: str, /) -> int:
             super().write(text[:1])
             self.flush()
-            raise OSError("no space left")
+            raise error
 
     def open_full(self: Path, mode: str, **_: object) -> TextIOWrapper:
         return Full(FileIO(self, mode))
 
     monkeypatch.setattr(Path, "open", open_full)
-    with pytest.raises(OSError, match="no space left"):
+    with pytest.raises(type(error)):
         write_report(tmp_path, {}, NOW)
     assert not list(tmp_path.rglob("*.json"))
 
@@ -203,9 +210,44 @@ def test_links_out_of_the_project_are_refused(tmp_path: Path, linked: str) -> No
     outside.mkdir()
     (root / linked).parent.mkdir(parents=True)
     (root / linked).symlink_to(outside, target_is_directory=True)
-    with pytest.raises(OSError, match="outside the project"):
+    with pytest.raises(OSError, match="link"):
         write_report(root, {}, NOW)
     assert not list(outside.iterdir())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="creating links needs extra rights on Windows")
+def test_links_inside_the_project_and_loops_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(report, "KEPT_REPORTS", 1)
+    content = tmp_path / "Content"
+    content.mkdir()
+    (content / "20200101T000000Z-0001.json").write_text("asset", encoding="utf-8")
+    folder = folder_of(tmp_path)
+    folder.parent.mkdir(parents=True)
+    folder.symlink_to(content, target_is_directory=True)
+    with pytest.raises(OSError, match="link"):
+        write_report(tmp_path, {}, NOW)
+    assert [path.name for path in content.iterdir()] == ["20200101T000000Z-0001.json"]
+    folder.unlink()
+    folder.symlink_to(folder)
+    with pytest.raises(OSError):
+        write_report(tmp_path, {}, NOW)
+
+
+def test_missing_project_is_not_created(tmp_path: Path) -> None:
+    with pytest.raises(NotADirectoryError):
+        write_report(tmp_path / "typo", {}, NOW)
+    assert not list(tmp_path.iterdir())
+
+
+def test_numbers_of_removed_reports_are_not_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(report, "KEPT_REPORTS", 3)
+    names = [write_report(tmp_path, {}, NOW).name for _ in range(6)]
+    assert names == [f"{STAMP}-{number:04}.json" for number in range(1, 7)]
+    assert sorted(path.name for path in folder_of(tmp_path).iterdir()) == names[3:]
 
 
 def test_naive_times_are_rejected(tmp_path: Path) -> None:
@@ -217,3 +259,13 @@ def test_naive_times_are_rejected(tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="time zone"):
             call()
     assert build_report([], project="sample", now=datetime.now(UTC))["findings"] == []
+
+
+def test_number_taken_by_another_process_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = write_report(tmp_path, {"writer": 1}, NOW)
+    monkeypatch.setattr(report, "_last_number", lambda folder, stamp: 0)
+    second = write_report(tmp_path, {"writer": 2}, NOW)
+    assert second.name == f"{STAMP}-0002.json"
+    assert json.loads(first.read_bytes()) == {"writer": 1}

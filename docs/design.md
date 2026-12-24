@@ -232,7 +232,7 @@ Without `PIPELINE_INIT_LANG`, choose the language as pipeline-init does: `LC_ALL
 Write only under `Saved/PipelineReports/ue-import-validator/`; retain the newest 100 reports.
 Use UTC timestamps and sequence numbers to avoid overwriting simultaneous reports.
 Name files `YYYYMMDDTHHMMSSZ-NNNN.json`. Remove only regular files with such names, never the new one.
-Refuse a report folder that links outside the project. Before creation, undecided rules are not in the report,
+Refuse a report folder that is reached through a link below the project root. Before creation, undecided rules are not in the report,
 because the shared format has no field for them.
 FR-012 commands: `pipeline-ue-import-validator config [PATH]` and `check-facts FILE`.
 Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error.

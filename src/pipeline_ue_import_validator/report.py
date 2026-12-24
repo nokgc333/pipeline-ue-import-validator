@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -65,25 +66,22 @@ def build_report(
 def write_report(root: Path, report: Mapping[str, object], now: datetime) -> Path:
     """Create a new file under FOLDER and return its path; raise OSError when that fails.
 
-    Existing files are never overwritten. Afterwards, the oldest files with this tool's name
-    pattern are removed until KEPT_REPORTS remain; the new file always stays.
+    Existing files are never overwritten. Afterwards, the files with this tool's name pattern
+    and the oldest times are removed until KEPT_REPORTS remain; the new file always stays.
     """
     stamp = _utc(now).strftime("%Y%m%dT%H%M%SZ")
     content = json.dumps(report, indent=2) + "\n"
-    folder = root / FOLDER
-    if not folder.resolve().is_relative_to(root.resolve()):
-        raise OSError(f"{folder} leads outside the project")
-    folder.mkdir(parents=True, exist_ok=True)
-    for number in range(1, _MAX_NUMBER + 1):
+    folder = _open_folder(root)
+    for number in range(_last_number(folder, stamp) + 1, _MAX_NUMBER + 1):
         path = folder / f"{stamp}-{number:04}.json"
         try:
             stream = path.open("x", encoding="ascii", newline="\n")
         except FileExistsError:
-            continue
+            continue  # another process took this number
         try:
             with stream:
                 stream.write(content)
-        except OSError:
+        except BaseException:
             path.unlink(missing_ok=True)
             raise
         _remove_old(folder, path)
@@ -91,17 +89,43 @@ def write_report(root: Path, report: Mapping[str, object], now: datetime) -> Pat
     raise FileExistsError(f"{folder} has too many reports for {stamp}")
 
 
-def _remove_old(folder: Path, newest: Path) -> None:
-    own = sorted(
+def _open_folder(root: Path) -> Path:
+    """Create the report folder, but only at its real place: a link could expose other files."""
+    if not root.is_dir():
+        raise NotADirectoryError(f"{root} is not a project folder")
+    folder = root / FOLDER
+    try:
+        direct = folder.resolve() == root.resolve() / FOLDER
+    except RuntimeError:  # a link loop, before Python 3.13
+        direct = False
+    if not direct:
+        raise OSError(f"{folder} is reached through a link")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _own_reports(folder: Path) -> list[Path]:
+    """Return regular files with this tool's name pattern, oldest time first."""
+    return sorted(
         path
         for path in folder.iterdir()
-        if path != newest
-        and _OWN_NAME.fullmatch(path.name)
-        and path.is_file()
-        and not path.is_symlink()
+        if _OWN_NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink()
     )
-    for path in own[: max(0, len(own) - (KEPT_REPORTS - 1))]:
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            continue  # still open elsewhere; the next report tries again
+
+
+def _last_number(folder: Path, stamp: str) -> int:
+    """Return the highest number used for this second, so that a removed one is not reused."""
+    try:
+        names = [path.stem for path in _own_reports(folder) if path.name.startswith(stamp)]
+    except OSError:
+        return 0
+    return int(names[-1].rpartition("-")[2]) if names else 0
+
+
+def _remove_old(folder: Path, newest: Path) -> None:
+    """Remove what can be removed; the next report tries again after any failure."""
+    with suppress(OSError):
+        own = [path for path in _own_reports(folder) if path != newest]
+        for path in own[: max(0, len(own) - (KEPT_REPORTS - 1))]:
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
