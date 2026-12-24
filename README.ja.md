@@ -6,22 +6,84 @@
 
 Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、規則に違反していれば取り込みを止めて理由を示すツールです。
 
+![check-factsで違反の見本を判定した端末の出力。各行に測定値・上限・直し方がある](docs/images/examples.svg)
+
 ## 状態
 
-プレアルファ。リポジトリの土台のみで、利用できる機能はまだない。
-現在のパッケージは `__version__` のみを公開する。
+プレアルファ。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
+**Unreal Engineの中で動く部分はまだ無いため、現時点では取り込みを止めない。**
 
 **Unreal Engine 5.4以上では、まだ何も検証していない。**
 エンジンのソースや文書で読んだだけの事柄は、[設計書](docs/design.md)に一覧がある。
 
-## 予定する機能
+## Unreal Engine無しで試す
 
-- 7種類の検査: 命名・スケール・三角形の数・LOD・コリジョン・テクスチャの大きさ・マテリアルの枠の数。
+前提: [uv](https://docs.astral.sh/uv/)。PyPIではまだ公開していない。
+
+```sh
+git clone https://github.com/nokgc333/pipeline-ue-import-validator
+cd pipeline-ue-import-validator
+uv sync
+PIPELINE_INIT_LANG=ja uv run pipeline-ue-import-validator check-facts examples/violations.json --project examples
+```
+
+[examples/violations.json](examples/violations.json) に書いたアセットを判定し、終了コード1で終わる。
+[examples/passing.json](examples/passing.json) には、合格するアセットがある。
+メッセージの言語はシステムの言語に従い、`PIPELINE_INIT_LANG` に `en` か `ja` を設定すると選べる。
+Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから、最後のコマンドの `uv` 以降を実行する。
+
+## 検査
+
+| 規則 | 確かめること |
+|------|--------------|
+| UIV-N001 | 名前の先頭にある種類の印（`SM_` など） |
+| UIV-N002 | 名前に `A-Z a-z 0-9 _` 以外の文字が無いか |
+| UIV-S001 | 境界の箱の最も長い辺（センチメートル） |
+| UIV-P001 | 三角形の数 |
+| UIV-L001 | LODの段数 |
+| UIV-C001 | 単純なコリジョン |
+| UIV-M001 | マテリアルの枠の数 |
+| UIV-T001 | テクスチャの最も長い辺 |
+| UIV-T002 | テクスチャの辺が2の累乗か（既定では警告） |
+| UIV-X002 | 作成後も判定できなかった規則。合格には数えない |
+
+## 設定
+
+[pipeline-init](https://github.com/nokgc333/pipeline-init) に `--dcc unreal` を付けて、プロジェクトを作る。
+既存のプロジェクトでは、`[dcc.unreal]` に `enabled = true` を書き、`pipeline-init init --add-missing` を実行する。
+そのうえで、`pipeline.toml` に次の表を足す。設定していない上限は検査せず、名前は `naming` の表があるときだけ検査する。
+数字は例であり、推奨値ではない。
+
+```toml
+[tool.ue-import-validator]
+config_version = "1.0"
+
+[tool.ue-import-validator.naming]
+new_asset = "assign"
+
+[tool.ue-import-validator.static_mesh]
+max_triangles = 50000
+max_material_slots = 4
+
+[tool.ue-import-validator.texture]
+max_size = 4096
+```
+
+除外や、フォルダごとの上限などの設定は、[examples/pipeline.toml](examples/pipeline.toml) に例がある。
+
+| コマンド | 用途 |
+|----------|------|
+| `pipeline-ue-import-validator config [PATH]` | 有効な設定を表示する |
+| `pipeline-ue-import-validator check-facts FILE [--project PATH]` | JSONに書いたアセットを判定する |
+
+終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー。
+警告・判定できない規則・検査していないアセットは、表示したうえで0で終わる。
+
+## 予定
+
 - 作成前の停止: エラーのある元ファイルからは、アセットを作らない。
 - 作成後の検査: 残ったエラーは保存時に知らせ、エディターからの提出を不合格にする。
-- 分かりやすい理由: 測定値・上限・直し方を、英語か日本語で示す。
-- 共通の規則: 上限は [pipeline-init](https://github.com/nokgc333/pipeline-init) が作る `pipeline.toml` から読む。
-- エンジンに依存しない中核: Unreal Engineが無くても、検査を動かしてテストできる。
+- 期限つきの例外。
 
 ## 設計
 

@@ -1,0 +1,22 @@
+{
+  "format": "pipeline-init-unreal",
+  "version": "1.0",
+  "project": "example-game",
+  "content_root": "Content",
+  "content_folders": [
+    "Content/Blueprints",
+    "Content/Characters",
+    "Content/Environments",
+    "Content/Materials",
+    "Content/Props",
+    "Content/Textures"
+  ],
+  "asset_prefixes": {
+    "static_mesh": "SM_",
+    "skeletal_mesh": "SK_",
+    "texture": "T_",
+    "material": "M_",
+    "material_instance": "MI_",
+    "blueprint": "BP_"
+  }
+}

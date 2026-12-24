@@ -169,7 +169,7 @@ warn on a newer minor. Missing JSON is a configuration error; advise enabling Un
 and running `pipeline-init init --add-missing`.
 Ignore other keys and asset kinds: pipeline-init owns this format and may extend it.
 Reject duplicate keys, prefixes outside 1-64 ASCII letters, digits, or `_`, and files over 1 MiB.
-`dcc("unreal").settings` is also absent from the frozen list; isolate it in one function (TC-018).
+`dcc("unreal").settings` and `ruleset.exclude` are also absent from the frozen list; isolate each in one function (TC-018).
 
 ### IF-002: Tool configuration
 
@@ -264,7 +264,7 @@ Use only original test assets; do not redistribute UE code or bundled content.
 ## Testing strategy
 
 Write core/config tests first. Test boundaries, exclusions, exceptions, naming, and unknowns.
-Property tests must cover deterministic ordering and that relaxed limits add no violations. Integrate with real minimum/latest supported `pipeline-init`, CLI, and report-schema checks.
+Property tests must cover deterministic ordering and that relaxed limits add no limit violations (they can turn one into an undecided rule, UIV-X002). Integrate with real minimum/latest supported `pipeline-init`, CLI, and report-schema checks.
 Fake UE tests cover stopping, source isolation, reimport safety, registration, and internal errors.
 Fake tests are not engine evidence; correct the fake and reproduce failures before fixing engine differences.
 CI must run ruff, strict mypy, tests, layer checks, and title checks across three OSes and Python 3.11–3.13.

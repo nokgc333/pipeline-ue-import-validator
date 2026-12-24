@@ -1,0 +1,73 @@
+{
+  "format": "ue-import-facts",
+  "version": "1.0",
+  "assets": [
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_tree",
+      "path": "Content/Environments/SM_tree.uasset",
+      "source": "tree_model_v001.fbx",
+      "size_cm": [300, 300, 5000],
+      "triangles": 50000,
+      "lods": 3,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 4
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_dice",
+      "path": "Content/Props/SM_dice.uasset",
+      "source": "dice_model_v001.fbx",
+      "size_cm": [1, 1, 1],
+      "triangles": 300,
+      "lods": 1,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "static_mesh",
+      "stage": "post_creation",
+      "name": "SM_castle",
+      "path": "Content/Environments/Landmarks/SM_castle.uasset",
+      "source": "castle_model_v001.fbx",
+      "size_cm": [4000, 3500, 2800],
+      "triangles": 180000,
+      "lods": 4,
+      "simple_collisions": 1,
+      "complex_as_simple": false,
+      "material_slots": 1
+    },
+    {
+      "kind": "skeletal_mesh",
+      "stage": "post_creation",
+      "name": "SK_hero",
+      "path": "Content/Characters/SK_hero.uasset",
+      "triangles": 60000,
+      "material_slots": 5
+    },
+    {
+      "kind": "texture",
+      "stage": "post_creation",
+      "name": "T_bark",
+      "path": "Content/Textures/T_bark.uasset",
+      "source": "bark_texture_v001.png",
+      "size_px": [4096, 4096]
+    },
+    {
+      "kind": "material",
+      "stage": "post_creation",
+      "name": "M_bark",
+      "path": "Content/Materials/M_bark.uasset"
+    },
+    {
+      "kind": "material_instance",
+      "stage": "post_creation",
+      "name": "MI_bark_wet",
+      "path": "Content/Materials/MI_bark_wet.uasset"
+    }
+  ]
+}

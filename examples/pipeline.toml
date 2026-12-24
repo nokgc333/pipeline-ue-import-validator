@@ -1,0 +1,40 @@
+# The first tables are what `pipeline-init init --ruleset game-ue --dcc unreal` writes.
+[pipeline]
+schema_version = "1.0"
+
+[project]
+name = "example-game"
+ruleset = "game-ue"
+ruleset_version = "0.4.0"
+
+[dcc.unreal]
+enabled = true
+
+# Every number below is an example, not a recommendation. A limit that is not set is not checked.
+[tool.ue-import-validator]
+config_version = "1.0"
+exclude = ["Content/ThirdParty/**"]
+
+[tool.ue-import-validator.naming]
+new_asset = "assign"
+
+[tool.ue-import-validator.static_mesh]
+min_size_cm = 1
+max_size_cm = 5000
+max_triangles = 50000
+min_lods = 3
+lod_required_above_triangles = 5000
+require_collision = true
+max_material_slots = 4
+
+[tool.ue-import-validator.skeletal_mesh]
+max_triangles = 80000
+max_material_slots = 6
+
+[tool.ue-import-validator.texture]
+max_size = 4096
+power_of_two = true
+
+[[tool.ue-import-validator.overrides]]
+path = "Content/Environments/Landmarks/**"
+static_mesh = { max_triangles = 200000 }
