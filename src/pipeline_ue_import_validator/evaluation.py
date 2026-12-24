@@ -1,14 +1,14 @@
 """Load the whole configuration and judge one asset with every configured check."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pipeline_init
 from pipeline_init.config.rulesets import RulesetError
 
 from .core.geometry import check_size, check_triangles
 from .core.mesh import check_collision, check_lods, check_material_slots
-from .core.model import AssetFacts, Finding, Stage, Verdict
+from .core.model import AssetFacts, Finding, Limits, Stage, Verdict
 from .core.naming import check_name
 from .core.texture import check_power_of_two, check_texture_size
 from .resolution import apply_severities, is_excluded, resolve_limits
@@ -47,6 +47,19 @@ def load_configuration(start: str | os.PathLike[str]) -> Configuration | None:
     if settings is None:
         return None
     return Configuration(project=project, settings=settings, unreal=load_unreal_config(project))
+
+
+def is_checked(facts: AssetFacts, configuration: Configuration) -> bool:
+    """Return whether any rule is set for an asset that is not excluded.
+
+    Limits that only qualify another limit do not check anything on their own.
+    """
+    settings = configuration.settings
+    if settings.new_asset is not None and facts.kind in configuration.unreal.prefixes:
+        return True
+    limits = resolve_limits(settings, facts.kind, facts.path)
+    bare = replace(limits, lod_required_above_triangles=None, allow_complex_as_simple=False)
+    return bare != Limits()
 
 
 def _source_asset(project: pipeline_init.Project, source: str | None) -> str | None:

@@ -240,6 +240,8 @@ Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 interna
 `check-facts` reads `{"format": "ue-import-facts", "version": "1.0", "assets": [...]}`. Each asset has the
 `AssetFacts` fields; `kind`, `stage`, `name` and `path` are required, and an omitted or null measurement is unknown.
 An invalid facts file is a usage error. Judge every asset before printing, so an error never follows a result.
+Show an excluded asset, or one without any rule, as `NOT CHECKED`, never as passed. A project path that is not an
+existing folder is a usage error, because the search for `pipeline.toml` would silently use a parent.
 Undecided rules before creation are shown as `UNDETERMINED` and exit with 0. Without a tool table, warn that nothing
 is checked and exit with 0. Print English when the terminal cannot show Japanese.
 

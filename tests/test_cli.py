@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -82,7 +83,7 @@ def test_passing_assets(run: Run) -> None:
     excluded = {**MESH, "name": "x", "path": "Content/ThirdParty/x.uasset"}
     assert run("check-facts", facts(MESH, excluded)) == (
         0,
-        "Assets: 2 (0 blocked, 0 undetermined, 2 passed)\n",
+        "NOT CHECKED x: excluded\nAssets: 2 (0 blocked, 0 undetermined, 1 passed, 1 not checked)\n",
         "",
     )
 
@@ -96,13 +97,13 @@ def test_violations_are_explained_in_the_chosen_language(
     first, second, summary = out.splitlines()
     assert first.startswith("WARNING UIV-M001 SM_tree: The number of material slots is 3 (")
     assert second.startswith("ERROR UIV-P001 SM_tree: It has 82,000 triangles (maximum 50,000). ")
-    assert summary == "Assets: 1 (1 blocked, 0 undetermined, 0 passed)"
+    assert summary == "Assets: 1 (1 blocked, 0 undetermined, 0 passed, 0 not checked)"
 
     monkeypatch.setenv("PIPELINE_INIT_LANG", "ja")
     code, out, _ = run("check-facts", file)
     assert code == 1
     assert "三角形が82,000あります" in out
-    assert out.endswith("アセット: 1件 (停止 1, 判定不能 0, 合格 0)\n")
+    assert out.endswith("アセット: 1件 (停止 1, 判定不能 0, 合格 0, 検査なし 0)\n")
 
 
 def test_unknown_values_are_shown_and_never_counted_as_passed(run: Run) -> None:
@@ -111,12 +112,12 @@ def test_unknown_values_are_shown_and_never_counted_as_passed(run: Run) -> None:
     assert code == 0
     assert out == (
         "UNDETERMINED UIV-P001 SM_tree: decided after creation\n"
-        "Assets: 1 (0 blocked, 1 undetermined, 0 passed)\n"
+        "Assets: 1 (0 blocked, 1 undetermined, 0 passed, 0 not checked)\n"
     )
     code, out, _ = run("check-facts", facts(unknown))
     assert code == 0
     assert out.startswith("WARNING UIV-X002 SM_tree: UIV-P001 could not be checked")
-    assert out.endswith("Assets: 1 (0 blocked, 1 undetermined, 0 passed)\n")
+    assert out.endswith("Assets: 1 (0 blocked, 1 undetermined, 0 passed, 0 not checked)\n")
 
 
 def test_project_option_and_file_are_independent(
@@ -205,6 +206,8 @@ def test_config_shows_what_applies(run: Run, tmp_path: Path) -> None:
         "naming.new_asset: assign",
         "prefix.static_mesh: SM_",
         "prefix.texture: T_",
+        "ruleset.exclude[0]: **/backup/**",
+        "ruleset.exclude[1]: *.blend1",
         "exclude[0]: Content/ThirdParty/**",
         "severity.UIV-M001: warning",
         "static_mesh.max_triangles: 50000",
@@ -275,3 +278,97 @@ def test_module_and_installed_command(run: Run, monkeypatch: pytest.MonkeyPatch)
     command = [sys.executable, "-m", "pipeline_ue_import_validator", "check-facts", facts(MESH)]
     done = subprocess.run(command, capture_output=True, timeout=60)
     assert (done.returncode, done.stderr) == (0, b"")
+
+
+def test_assets_without_any_rule_are_not_called_passed(
+    run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    table = '[tool.ue-import-validator]\nconfig_version = "1.0"\n'
+    material = {**MESH, "kind": "material"}
+    useless = "[tool.ue-import-validator.static_mesh]\nlod_required_above_triangles = 5\n"
+    for tool, asset in ((table, MESH), (table + useless, MESH), (TOOL, material)):
+        (tmp_path / "pipeline.toml").write_text(TOML + tool, encoding="utf-8")
+        code, out, _ = run("check-facts", facts(asset))
+        assert code == 0
+        assert out == (
+            "NOT CHECKED SM_tree: no rule is set for this kind and path\n"
+            "Assets: 1 (0 blocked, 0 undetermined, 0 passed, 1 not checked)\n"
+        )
+    monkeypatch.setenv("PIPELINE_INIT_LANG", "ja")
+    assert (
+        "NOT CHECKED SM_tree: 当てはまる規則の設定がありません\n"
+        in run("check-facts", facts(material))[1]
+    )
+
+
+def test_mistyped_project_never_falls_back_to_a_parent(run: Run) -> None:
+    for arguments in (
+        ("config", "typo"),
+        ("config", "pipeline.toml"),
+        ("check-facts", facts(MESH), "--project", "Config/typo"),
+    ):
+        code, out, err = run(*arguments)
+        assert (code, out) == (2, "")
+        assert "not an existing folder" in err
+
+
+def test_config_warns_about_size_limits_that_conflict(run: Run, tmp_path: Path) -> None:
+    tool = (
+        TOOL
+        + "min_size_cm = 10\n"
+        + TOOL[TOOL.index("[[") :].replace("max_triangles = 90000", "max_size_cm = 9")
+    )
+    tool = tool.replace("max_triangles = 50000", "max_size_cm = 5")
+    (tmp_path / "pipeline.toml").write_text(TOML + tool, encoding="utf-8")
+    code, _, err = run("config")
+    assert code == 0
+    assert "overrides[0].static_mesh: min_size_cm is above max_size_cm" in err
+    assert "overrides[1]" not in err
+
+
+@pytest.mark.parametrize("closed", ["stdout", "stderr"])
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [("config", 0), ("check-facts good", 0), ("check-facts bad", 1), ("check-facts none", 2)],
+)
+def test_missing_or_broken_streams_keep_the_exit_code(
+    run: Run, tmp_path: Path, closed: str, command: str, expected: int
+) -> None:
+    Path(facts(MESH)).rename("good")
+    Path(facts({**MESH, "triangles": 82000})).rename("bad")
+    start = f"import sys; sys.{closed} = None; from pipeline_ue_import_validator.cli import main; "
+    program = [sys.executable, "-c", start + "sys.exit(main())", *command.split()]
+    assert subprocess.run(program, capture_output=True, timeout=60).returncode == expected
+    if sys.platform == "win32":
+        return  # Windows reports a broken pipe as another error
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        streams = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, closed: writer}
+        module = [sys.executable, "-m", "pipeline_ue_import_validator", *command.split()]
+        done = subprocess.run(module, timeout=60, **streams)  # type: ignore[call-overload]
+    finally:
+        os.close(writer)
+    assert done.returncode == expected
+    assert b"internal error" not in (done.stderr or b"")
+
+
+def test_broken_pipe_is_silenced_but_other_write_errors_are_not(
+    run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Broken(io.TextIOWrapper):
+        error: OSError = BrokenPipeError()
+
+        def write(self, text: str, /) -> int:
+            raise self.error
+
+    file = facts(MESH)
+    with open(tmp_path / "out", "wb") as raw:
+        stream = Broken(raw, encoding="utf-8")
+        monkeypatch.setattr(sys, "stdout", stream)
+        assert cli.main(["check-facts", file]) == 0
+        stream.error = OSError("no space left")
+        assert cli.main(["check-facts", file]) == 5
+        stream.detach()
+    monkeypatch.setattr(sys, "stdout", None)
+    assert cli.main(["check-facts", file]) == 0

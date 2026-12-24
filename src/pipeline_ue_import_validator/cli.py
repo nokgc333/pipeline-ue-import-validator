@@ -14,9 +14,10 @@ from pipeline_init.errors import PipelineInitError
 
 from . import __version__
 from .core.model import AssetFacts, Outcome, Stage, Verdict
-from .evaluation import Configuration, evaluate, load_configuration
+from .evaluation import Configuration, evaluate, is_checked, load_configuration
 from .facts import FactsError, load_facts
 from .messages import Language, format_line, printable, resolve_language
+from .resolution import is_excluded, ruleset_exclusions, size_conflicts
 from .settings import LimitValues, limit_key
 
 PROGRAM = "pipeline-ue-import-validator"
@@ -30,18 +31,28 @@ class ExitCode(IntEnum):
     INTERNAL = 5
 
 
-def _write(stream: TextIO, lines: Sequence[str]) -> None:
-    """Escape what the stream cannot encode, such as Japanese on a Western Windows console."""
+def _write(stream: TextIO | None, lines: Sequence[str]) -> None:
+    """Escape what the stream cannot encode, such as Japanese on a Western Windows console.
+
+    A closed stream or a reader that has gone away must not change the exit code.
+    """
+    if stream is None:
+        return
     encoding = stream.encoding or "utf-8"
     text = "".join(f"{line}\n" for line in lines)
-    stream.write(text.encode(encoding, "backslashreplace").decode(encoding))
-    stream.flush()
+    try:
+        stream.write(text.encode(encoding, "backslashreplace").decode(encoding))
+        stream.flush()
+    except BrokenPipeError:
+        nowhere = os.open(os.devnull, os.O_WRONLY)  # or Python fails again when it exits
+        os.dup2(nowhere, stream.fileno())
+        os.close(nowhere)
 
 
-def _language(stream: TextIO) -> Language:
+def _language(stream: TextIO | None) -> Language:
     """Prefer English over a page of escapes when the stream has no Japanese characters."""
     try:
-        "停止".encode(stream.encoding or "utf-8")
+        "停止".encode((stream and stream.encoding) or "utf-8")
     except UnicodeEncodeError:
         return "en"
     return resolve_language(os.environ, sys.platform)
@@ -62,6 +73,8 @@ def _config_lines(configuration: Configuration) -> Iterator[str]:
     yield f"naming.new_asset: {settings.new_asset or 'not checked'}"
     for kind, prefix in unreal.prefixes.items():
         yield f"prefix.{kind}: {prefix}"
+    for index, path in enumerate(ruleset_exclusions(configuration.project)):
+        yield f"ruleset.exclude[{index}]: {path}"
     for index, path in enumerate(settings.exclude):
         yield f"exclude[{index}]: {path}"
     for rule_id, severity in settings.severity.items():
@@ -72,28 +85,53 @@ def _config_lines(configuration: Configuration) -> Iterator[str]:
         yield from _limit_lines(override.limits, f"overrides[{index}].")
 
 
+def _unchecked_reason(
+    facts: AssetFacts, configuration: Configuration, language: Language
+) -> str | None:
+    """Explain why no rule looked at the asset, so that it is never shown as passed."""
+    if is_excluded(configuration.project, configuration.settings, facts.path):
+        return "excluded" if language == "en" else "検査の対象外です"
+    if is_checked(facts, configuration):
+        return None
+    if language == "en":
+        return "no rule is set for this kind and path"
+    return "当てはまる規則の設定がありません"
+
+
 def _result_lines(
-    results: Sequence[tuple[AssetFacts, Verdict]], language: Language
+    results: Sequence[tuple[AssetFacts, Verdict]], configuration: Configuration, language: Language
 ) -> Iterator[str]:
+    count: Counter[Outcome | None] = Counter()  # None counts the assets that were not checked
     for facts, verdict in results:
+        reason = _unchecked_reason(facts, configuration, language)
+        count[None if reason else verdict.outcome] += 1
+        if reason:
+            yield f"NOT CHECKED {printable(facts.name)}: {reason}"
         for finding in verdict.findings:
             yield format_line(finding, facts, language)
         if facts.stage is Stage.PRE_CREATION:  # after creation, UIV-X002 findings say this
             later = "decided after creation" if language == "en" else "作成後に判定します"
             for rule_id in verdict.undetermined:
                 yield f"UNDETERMINED {rule_id} {printable(facts.name)}: {later}"
-    count = Counter(verdict.outcome for _, verdict in results)
-    blocked, unknown, passed = (
-        count[outcome] for outcome in (Outcome.BLOCK, Outcome.UNDETERMINED, Outcome.PASS)
-    )
+    blocked, unknown = count[Outcome.BLOCK], count[Outcome.UNDETERMINED]
+    passed, unchecked = count[Outcome.PASS], count[None]
     if language == "en":
-        yield f"Assets: {len(results)} ({blocked} blocked, {unknown} undetermined, {passed} passed)"
+        yield (
+            f"Assets: {len(results)} ({blocked} blocked, {unknown} undetermined, "
+            f"{passed} passed, {unchecked} not checked)"
+        )
     else:
-        yield f"アセット: {len(results)}件 (停止 {blocked}, 判定不能 {unknown}, 合格 {passed})"
+        yield (
+            f"アセット: {len(results)}件 (停止 {blocked}, 判定不能 {unknown}, "
+            f"合格 {passed}, 検査なし {unchecked})"
+        )
 
 
 def _run(arguments: argparse.Namespace) -> ExitCode:
     """Finish every judgement before the first output, so that an error never follows a result."""
+    if not os.path.isdir(arguments.project):  # the search for pipeline.toml would use a parent
+        _write(sys.stderr, [printable(f"ERROR {arguments.project}: not an existing folder", None)])
+        return ExitCode.USAGE
     assets = load_facts(arguments.file) if arguments.command == "check-facts" else ()
     configuration = load_configuration(arguments.project)
     if configuration is None:
@@ -102,9 +140,12 @@ def _run(arguments: argparse.Namespace) -> ExitCode:
         return ExitCode.PASS
     if not assets:
         _write(sys.stdout, [printable(line, None) for line in _config_lines(configuration)])
+        for key in size_conflicts(configuration.settings):
+            reason = "min_size_cm is above max_size_cm unless another override also matches"
+            _write(sys.stderr, [printable(f"WARNING {key}: {reason}", None)])
         return ExitCode.PASS
     results = [(facts, evaluate(facts, configuration)) for facts in assets]
-    _write(sys.stdout, list(_result_lines(results, _language(sys.stdout))))
+    _write(sys.stdout, list(_result_lines(results, configuration, _language(sys.stdout))))
     blocked = any(verdict.outcome is Outcome.BLOCK for _, verdict in results)
     return ExitCode.VIOLATION if blocked else ExitCode.PASS
 
