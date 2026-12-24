@@ -30,7 +30,8 @@ def test_only_stable_parts_of_the_one_dependency_are_imported() -> None:
                 imported |= {f"{node.module}.{alias.name}" for alias in node.names}
     outside = {name for name in imported if name.split(".")[0] not in sys.stdlib_module_names}
     # Every name is in the "Interface stability (1.x)" list of pipeline-init.
-    assert outside == {
+    # The engine itself provides "unreal"; the layer tests keep it inside the adapter.
+    assert outside - {"unreal"} == {
         "pipeline_init",
         "pipeline_init.Project",
         "pipeline_init.config.project.ConfigWarning",

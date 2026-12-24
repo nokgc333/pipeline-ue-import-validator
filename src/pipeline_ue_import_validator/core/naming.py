@@ -14,6 +14,20 @@ def propose_name(prefix: str, base: str) -> str | None:
     return name if base and all(char in _ALLOWED for char in name) else None
 
 
+def plan_name(name: str, prefix: str, base: str | None = None) -> str:
+    """Return the name a new asset should get; characters that are not allowed are kept.
+
+    base is the asset token of the source file name; pass it only when the source creates one
+    asset of this kind, because two assets cannot share the name.
+    """
+    if name.startswith(prefix) and name != prefix:
+        return name
+    named = propose_name(prefix, base) if base is not None else None
+    if named is not None:
+        return named
+    return name if name == prefix else prefix + name
+
+
 def check_name(facts: AssetFacts, prefixes: Mapping[str, str], base: str | None = None) -> Verdict:
     """Return a naming verdict; ``base`` is the asset token parsed from the source file name."""
     if facts.kind not in prefixes:

@@ -7,6 +7,7 @@ from pipeline_ue_import_validator.core import (
     Stage,
     Verdict,
     check_name,
+    plan_name,
     propose_name,
 )
 
@@ -73,3 +74,18 @@ def test_opt_in_and_empty_prefix(kind: AssetKind, stage: Stage) -> None:
     assert check_name(facts, {"other": "SM_"}) == Verdict()
     findings = check_name(facts, {kind.value: ""}).findings
     assert [finding.rule_id for finding in findings] == ["UIV-N002"]
+
+
+@pytest.mark.parametrize(
+    ("name", "base", "expected"),
+    [
+        ("SM_tree", "oak", "SM_tree"),
+        ("tree_model_v003", "tree", "SM_tree"),
+        ("chair", None, "SM_chair"),
+        ("chair", "bad-name", "SM_chair"),
+        ("bad-name", None, "SM_bad-name"),
+        ("SM_", "tree", "SM_tree"),
+    ],
+)
+def test_planned_name(name: str, base: str | None, expected: str) -> None:
+    assert plan_name(name, "SM_", base) == expected
