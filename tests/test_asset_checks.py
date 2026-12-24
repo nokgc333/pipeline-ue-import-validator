@@ -30,7 +30,12 @@ def static_mesh(path: str = "/Game/Props/SM_rock", **changes: Any) -> fake.Stati
 
 
 def skeletal_mesh(**changes: Any) -> fake.SkeletalMesh:
-    values = {"size": (180, 60, 40), "lods": 1, "materials": ["skin"]}
+    values = {
+        "size": (180, 60, 40),
+        "lods": 1,
+        "materials": ["skin"],
+        "nanite_settings": fake.MeshNaniteSettings(False),
+    }
     tags = {"tags": {"Triangles": "70000"}}
     return fake.SkeletalMesh("/Game/Characters/SK_hero", **{**values, **tags, **changes})
 
@@ -177,12 +182,28 @@ def test_nanite_has_its_own_rules(validate: Any, project: Path, make: Any) -> No
         asset = make(tags={"NaniteTriangles": count, "Triangles": count})
         asset.values |= {"nanite": nanite, "lods": 1, "triangles": [int(count)]}
         if make is skeletal_mesh:
-            asset.nanite_settings = fake.MeshNaniteSettings(nanite)
+            asset.values["nanite_settings"] = fake.MeshNaniteSettings(nanite)
         return [text.split()[1] for _, text in validate(asset)[1]]
 
     assert judge(True, "9000000") == []
     assert judge(True, "9000001") == ["UIV-P001"]
     assert sorted(judge(False, "9000000")) == ["UIV-L001", "UIV-P001"]
+
+
+@pytest.mark.parametrize(
+    ("version", "messages"), [("5.4.4-1+++UE5", 0), ("5.5.4-1+++UE5", 1), ("unknown", 1)]
+)
+def test_an_unreadable_nanite_setting_is_never_taken_for_off(
+    engine: Engine, validate: Any, version: str, messages: int
+) -> None:
+    engine[0].SystemLibrary = type(  # type: ignore[attr-defined]
+        "SystemLibrary", (), {"get_engine_version": staticmethod(lambda: version)}
+    )
+    asset = skeletal_mesh()
+    del asset.values["nanite_settings"]  # as in UE 5.4
+    found = validate(asset)[1]
+    assert len(found) == messages
+    assert all("UIV-X002" in text and "UIV-P001" in text for _, text in found)
 
 
 def test_assets_without_rules_are_not_touched(imported: Any, validate: Any) -> None:

@@ -1,6 +1,7 @@
 """Load settings from the open project, and show and record results in the editor."""
 
 import os
+import re
 import traceback
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -25,6 +26,12 @@ def disabled(language: Language) -> bool:
         return False
     unreal.log_warning(notice("disabled", language, detail=DISABLE_VARIABLE))
     return True
+
+
+def engine_version() -> tuple[int, int] | None:
+    """Return the major and minor version, or None if the text cannot be read."""
+    match = re.match(r"(\d+)\.(\d+)", str(unreal.SystemLibrary.get_engine_version()))
+    return (int(match[1]), int(match[2])) if match else None
 
 
 def project_folder() -> Path:
