@@ -11,14 +11,14 @@ Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、
 
 ## 状態
 
-0.2.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
+0.3.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
 エディターの中で動く部分は作ってあるが、本物のエディターで動かしたことは無く、導入の手順もまだ案である。
 取り込みを止める手段として、まだ当てにしないこと。
 エンジンのソースや文書で読んだだけの事柄は、[設計書](docs/design.md)に一覧がある。
 
 ## Unreal Engine無しで試す
 
-前提: [uv](https://docs.astral.sh/uv/)。PyPIではまだ公開していない。
+前提: [uv](https://docs.astral.sh/uv/)。見本はリポジトリにだけある。
 
 ```sh
 git clone https://github.com/nokgc333/pipeline-ue-import-validator
@@ -31,6 +31,8 @@ PIPELINE_INIT_LANG=ja uv run pipeline-ue-import-validator check-facts examples/v
 [examples/passing.json](examples/passing.json) には、合格するアセットがある。
 メッセージの言語はシステムの言語に従い、`PIPELINE_INIT_LANG` に `en` か `ja` を設定すると選べる。
 Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから、最後のコマンドの `uv` 以降を実行する。
+
+自分のプロジェクトで使うには、`uv tool install pipeline-ue-import-validator` で入れる。
 
 ## 検査
 
@@ -68,7 +70,7 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 
 UE 5.4以上が要る。この手順は、UE 5.5の文書とUE 5.1のソースから書いた。**本物のエディターでは、まだ誰も試していない。**
 
-1. `uv run python scripts/build_plugin.py` でプラグインを作る。`dist/` にできるzipに、必要なものが全て入っている。
+1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開し、エディターを起動する。
 3. *Interchange Python Pipeline* のアセットを作り、Pythonのクラスに `ImportValidatorPipeline` を選ぶ。
 4. プロジェクト設定のInterchangeで、コンテンツ用とレベル用の全ての並びの最後に、そのアセットを足す。
@@ -124,7 +126,6 @@ max_size = 4096
 
 - 上の内容を、本物のエンジンで1つずつ確かめること。
 - エディターの通知とメッセージログ。
-- PyPIでの公開。
 
 ## 設計
 

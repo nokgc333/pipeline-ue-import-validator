@@ -1,6 +1,6 @@
 [project]
 name = "pipeline-ue-import-validator"
-version = "0.2.0"
+version = "0.3.0"
 description = "Checks Unreal Engine assets against shared project limits: naming, scale, triangles, LODs, collision, texture size and material slots. The Unreal Engine part is not verified in a real engine yet."
 readme = "README.md"
 requires-python = ">=3.11"
