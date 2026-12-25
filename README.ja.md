@@ -66,13 +66,15 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 
 ### 導入（案）
 
-この手順は、UE 5.5の文書とUE 5.1のソースから書いた。**本物のエディターでは、まだ誰も試していない。**
+UE 5.4以上が要る。この手順は、UE 5.5の文書とUE 5.1のソースから書いた。**本物のエディターでは、まだ誰も試していない。**
 
 1. `uv run python scripts/build_plugin.py` でプラグインを作る。`dist/` にできるzipに、必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開し、エディターを起動する。
 3. *Interchange Python Pipeline* のアセットを作り、Pythonのクラスに `ImportValidatorPipeline` を選ぶ。
 4. プロジェクト設定のInterchangeで、コンテンツ用とレベル用の全ての並びの最後に、そのアセットを足す。
-5. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。
+5. エンジンがFBXの取り込みにInterchangeを使わない場合は、`Config/DefaultEngine.ini` の `[SystemSettings]` に
+   `Interchange.FeatureFlags.Import.FBX=1` を足す。UE 5.1では、既定で使わない。
+6. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。それ以外の行には、直し方が出る。
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose
@@ -81,6 +83,8 @@ diagnose()
 ```
 
 検査を止めるには、環境変数 `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1` を付けてエディターを起動する。
+プラグインを外すときは、先に全ての並びからアセットを外す。UE 5.1のソースでは、読み込めないパイプラインが並びに残っていると、
+取り込みのときにエディターが落ちることがある。
 
 ## 設定
 

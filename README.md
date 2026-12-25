@@ -66,14 +66,16 @@ Editor notifications and the message log are not supported yet.
 
 ### Installation (draft)
 
-These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
+They need UE 5.4 or later. These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
 
 1. Build the plugin with `uv run python scripts/build_plugin.py`. The zip in `dist/` contains everything it needs.
 2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
 3. Create an *Interchange Python Pipeline* asset, and choose `ImportValidatorPipeline` as its Python class.
 4. In the project settings, under Interchange, add that asset as the last pipeline of every stack, for content and for
    levels.
-5. Restart the editor and run this in its Python console. Every line must start with `OK`.
+5. If the engine does not use Interchange for FBX files, add `Interchange.FeatureFlags.Import.FBX=1` under
+   `[SystemSettings]` in `Config/DefaultEngine.ini`. It is off in UE 5.1.
+6. Restart the editor and run this in its Python console. Every line must start with `OK`; the others say what to do.
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose
@@ -82,6 +84,8 @@ diagnose()
 ```
 
 To turn the checks off, start the editor with the environment variable `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1`.
+To remove the plugin, first remove the asset from every stack. In the source of UE 5.1, an import can crash the editor
+if a stack still names a pipeline that no longer loads.
 
 ## Settings
 
