@@ -101,6 +101,7 @@ ENGINE_CALLS = {
 }
 PYTHON_CALLS = {"compile", "format_exception", "normcase", "normpath", "now", "python_version"}
 PYTHON_CALLS |= {name for kind in (str, list, dict, re.Pattern, re.Match) for name in dir(kind)}
+CHANGING = re.compile(r"(set|add|remove|delete|rename|save|move|duplicate|replace|check_?out)_\w+")
 
 
 def unknown_calls(source: str) -> set[str]:
@@ -113,15 +114,23 @@ def unknown_calls(source: str) -> set[str]:
         for node in nodes
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
     }
-    named = {
-        node.value
-        for node in nodes
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and re.match(r"(set|add|remove|delete|rename|save|move|check_out)_\w+$", node.value)
+    texts = {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    attributes = [node for node in nodes if isinstance(node, ast.Attribute)]
+    changing = {
+        name for name in texts | {node.attr for node in attributes} if CHANGING.fullmatch(name)
+    }
+    assigned = {
+        node.attr
+        for node in attributes
+        if isinstance(node.ctx, ast.Store)
+        and not (isinstance(node.value, ast.Name) and node.value.id == "self")
     }
     reading = {name for name in called if name.startswith(("get_", "is_"))}
-    return (called - reading - own - ENGINE_CALLS - PYTHON_CALLS) | named
+    return (
+        (called - reading - own - ENGINE_CALLS - PYTHON_CALLS)
+        | (changing - ENGINE_CALLS)
+        | assigned
+    )
 
 
 @pytest.mark.parametrize(
@@ -131,7 +140,9 @@ def unknown_calls(source: str) -> set[str]:
         "meshes.remove_lods(mesh)",
         "meshes.set_nanite_settings(mesh, settings)",
         "mesh.set_editor_property(name, 1)",
-        'getattr(library, "delete_asset")(path)',
+        'getattr(library, "checkout_asset")(path)',
+        "list(map(library.delete_asset, paths))",
+        "mesh.lod_group = name",
     ],
 )
 def test_calls_that_change_assets_are_found(source: str) -> None:
