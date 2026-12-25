@@ -5,7 +5,7 @@
 `pipeline-ue-import-validator` checks assets at import and editor submission.
 It must explain violations with the measured value, limit, and remedy.
 Pre-creation errors must prevent creation; post-creation errors must reject submission.
-This document describes required behavior, not completed implementation.
+This document describes required behavior; the notes under IF-004 say what is implemented.
 
 Scope includes static meshes, skeletal meshes, textures, and naming of accompanying materials.
 The deliverables are a Python package, CLI, and content-only Unreal Editor plugin.
@@ -353,7 +353,9 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 
 - **0.1.0:** TC-001–TC-014, TC-016–TC-020, TC-028–TC-032, TC-035 pass; facts work without UE.
   TC-010 covers only the limit here: counting slots from engine data needs the adapter and is tested in 0.2.0.
-- **0.2.0:** TC-001–TC-036 pass and all required quality checks pass.
+- **0.2.0:** TC-001–TC-036 pass and all required quality checks pass, against a fake engine.
+  The editor notification and message log of FR-011 and the plugin folder are not part of it. No function for them that
+  Python can call was found in the references; look again on a real engine.
 - **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
   the README opening explicitly states UE 5.4+ is unverified.
 - **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version; freeze IF-002, IF-003, and CLI.

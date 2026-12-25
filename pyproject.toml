@@ -1,7 +1,7 @@
 [project]
 name = "pipeline-ue-import-validator"
-version = "0.1.0"
-description = "Checks Unreal Engine assets against shared project limits: naming, scale, triangles, LODs, collision, texture size and material slots. Command line only for now."
+version = "0.2.0"
+description = "Checks Unreal Engine assets against shared project limits: naming, scale, triangles, LODs, collision, texture size and material slots. The Unreal Engine part is not verified in a real engine yet."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -14,7 +14,7 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent",
   "Typing :: Typed",
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
 ]
 keywords = ["pipeline", "unreal-engine", "asset-validation", "interchange", "game-development"]
 

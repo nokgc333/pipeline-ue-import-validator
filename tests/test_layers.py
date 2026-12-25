@@ -1,4 +1,5 @@
 import ast
+import re
 import sys
 from importlib.util import resolve_name
 from pathlib import Path
@@ -75,3 +76,80 @@ def test_forbidden_imports_are_found(package: str, source: str) -> None:
 )
 def test_allowed_imports_pass(package: str, source: str) -> None:
     assert forbidden_imports(source, package) == []
+
+
+# Engine functions that the adapter may call besides those that only read (``get_...``, ``is_...``).
+ENGINE_CALLS = {
+    "add_callable_unique",
+    "add_validator",
+    "asset_fails",
+    "asset_passes",
+    "asset_warning",
+    "contains_callable",
+    "convert_relative_path_to_full",
+    "create_asset_data",
+    "load_asset",
+    "log",
+    "log_error",
+    "log_warning",
+    "project_dir",
+    "set_asset_name",
+    "set_enabled",
+    "should_skip_node_import",
+    "uclass",
+    "ufunction",
+}
+PYTHON_CALLS = {"compile", "format_exception", "normcase", "normpath", "now", "python_version"}
+PYTHON_CALLS |= {name for kind in (str, list, dict, re.Pattern, re.Match) for name in dir(kind)}
+CHANGING = re.compile(r"(set|add|remove|delete|rename|save|move|duplicate|replace|check_?out)_\w+")
+
+
+def unknown_calls(source: str) -> set[str]:
+    """Return called or named functions that are not known to leave existing assets alone."""
+    tree = ast.parse(source)
+    nodes = list(ast.walk(tree))
+    own = {node.name for node in nodes if isinstance(node, ast.FunctionDef)}
+    called = {
+        node.func.attr
+        for node in nodes
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    }
+    texts = {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    attributes = [node for node in nodes if isinstance(node, ast.Attribute)]
+    changing = {
+        name for name in texts | {node.attr for node in attributes} if CHANGING.fullmatch(name)
+    }
+    assigned = {
+        node.attr
+        for node in attributes
+        if isinstance(node.ctx, ast.Store)
+        and not (isinstance(node.value, ast.Name) and node.value.id == "self")
+    }
+    reading = {name for name in called if name.startswith(("get_", "is_"))}
+    return (
+        (called - reading - own - ENGINE_CALLS - PYTHON_CALLS)
+        | (changing - ENGINE_CALLS)
+        | assigned
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "library.delete_asset(path)",
+        "meshes.remove_lods(mesh)",
+        "meshes.set_nanite_settings(mesh, settings)",
+        "mesh.set_editor_property(name, 1)",
+        'getattr(library, "checkout_asset")(path)',
+        "list(map(library.delete_asset, paths))",
+        "mesh.lod_group = name",
+    ],
+)
+def test_calls_that_change_assets_are_found(source: str) -> None:
+    assert unknown_calls(source)
+
+
+def test_the_adapter_never_changes_existing_assets() -> None:
+    files = list((PACKAGE / "unreal_adapter").glob("*.py"))
+    assert len(files) > 5
+    assert unknown_calls("\n".join(file.read_text(encoding="utf-8") for file in files)) == set()

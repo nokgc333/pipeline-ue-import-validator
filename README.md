@@ -4,18 +4,16 @@ English | [日本語](README.ja.md)
 
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
-Being built to check one asset at the moment it is imported into Unreal Engine, stop the import when it breaks a rule, and explain why.
-This release runs the same checks from the command line only.
+Checks one asset at the moment it is imported into Unreal Engine, stops the import when it breaks a rule, and explains why.
+**The Unreal Engine part has only been tested against a fake engine. Nothing has been verified in Unreal Engine 5.4 or later.**
 
 ![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](docs/images/examples.svg)
 
 ## Status
 
-0.1.0 is an alpha release. The checks, settings, messages and the command line work without Unreal Engine.
-**0.1.0 has no part that runs inside Unreal Engine, so it does not stop any import.**
-The source here contains the first piece of that part, tested only against a fake engine.
-
-**Nothing has been verified in Unreal Engine 5.4 or later.**
+0.2.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
+The part that runs inside the editor is written, but it has never run in a real one, and there are no installation
+steps yet. Do not rely on it to stop imports.
 The [design document](docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -41,13 +39,31 @@ Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LAN
 | UIV-N002 | Characters other than `A-Z a-z 0-9 _` in the name |
 | UIV-S001 | The longest edge of the bounding box, in centimeters |
 | UIV-P001 | The number of triangles |
-| UIV-L001 | The number of LODs |
+| UIV-L001 | The number of LODs, except for Nanite meshes |
 | UIV-C001 | Simple collision |
 | UIV-M001 | The number of material slots |
 | UIV-T001 | The longest edge of a texture |
 | UIV-T002 | Texture edges that are not a power of two (a warning by default) |
 | UIV-X001 | An exception without a reason or an approver; it has no effect (a warning by default) |
 | UIV-X002 | A rule that could not be decided after creation; it never counts as passed |
+
+## In Unreal Engine
+
+This is what the editor part is written to do. None of it is verified in a real engine yet.
+It works only after its pipeline is the last one in every Interchange pipeline stack, and `register()` runs when the
+editor starts. Nothing does either of them for you yet.
+
+- **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
+  or an invalid character in a name. Other files continue. Assets imported before this tool was added are reimported
+  without this step.
+- **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
+  They are reported, and nothing is deleted. Data Validation repeats the checks on save, and fails for remaining errors.
+- **Names:** with `new_asset = "assign"`, a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`.
+  If another asset has that name, the import stops, unless it may be a reimport. Existing assets are never renamed.
+- **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
+
+Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
+Editor notifications and the message log are not supported yet.
 
 ## Settings
 
@@ -72,7 +88,8 @@ max_size = 4096
 ```
 
 [examples/pipeline.toml](examples/pipeline.toml) shows more settings: exclusions, limits for one folder, and
-exceptions that need a reason and an approver and can have an expiry date.
+exceptions that need a reason and an approver and can have an expiry date. Set `nanite_max_triangles` to give Nanite
+meshes their own limit.
 
 | Command | Purpose |
 |---------|---------|
@@ -84,12 +101,13 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 ## Planned
 
-- Stop before creation: a source file with an error creates no assets.
-- Check after creation: remaining errors are reported on save and rejected on editor submission.
+- A plugin with installation steps, and a check of every step above in a real engine.
+- Editor notifications and the message log.
+- A package on PyPI.
 
 ## Design
 
-See [the design document](docs/design.md) for scope, architecture, and planned interfaces.
+See [the design document](docs/design.md) for scope, architecture, interfaces and known limits.
 
 ## Development
 
