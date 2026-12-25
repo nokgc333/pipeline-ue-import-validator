@@ -1,0 +1,21 @@
+{
+  "FileVersion": 3,
+  "Version": 0,
+  "VersionName": "0.0.0",
+  "FriendlyName": "Pipeline Import Validator",
+  "Description": "Checks each asset at import against the limits in pipeline.toml. Not verified in a real engine yet.",
+  "Category": "Importers",
+  "CreatedBy": "Naoki Kaneko",
+  "CreatedByURL": "https://github.com/nokgc333/pipeline-ue-import-validator",
+  "DocsURL": "https://github.com/nokgc333/pipeline-ue-import-validator#readme",
+  "SupportURL": "https://github.com/nokgc333/pipeline-ue-import-validator/issues",
+  "EnabledByDefault": true,
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Plugins": [
+    { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "Interchange", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "DataValidation", "Enabled": true, "TargetAllowList": ["Editor"] }
+  ]
+}
