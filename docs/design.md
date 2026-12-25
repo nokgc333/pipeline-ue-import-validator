@@ -310,7 +310,23 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
 - writes one report for each asset with findings, because the notification arrives for each asset separately;
 - Data Validation measures again every time, fails on errors and on problems with the check itself, and does not
   claim to have validated assets without rules;
-- `register()` must run when the editor starts. The installation steps are settled on a real engine.
+- `register()` must run when the editor starts. The `init_unreal.py` of the plugin does this.
+
+The plugin (`plugin/`, built by `scripts/build_plugin.py`):
+
+- contains this package and `pipeline-init` in `Content/Python`, so nothing has to be installed with `pip`. The editor
+  adds that folder of every enabled plugin to `sys.path` and runs `init_unreal.py` in it (UE 5.5 documentation);
+- shares one `sys.path` with the whole editor. If the project has another copy of either package there, the first one
+  found is used by both;
+- starts on the first tick of the editor (UE 5.1 `PythonScriptPlugin.cpp`). A commandlet may never tick; its imports
+  would then not find the pipeline class. Confirm this before using the tool in automated imports;
+- needs Python 3.11, so with an older engine it fails to load with a Python error before the self-diagnosis can run;
+- must be removed from every stack before it is disabled. UE 5.1 logs an error for a pipeline that does not load and
+  then uses it anyway (`InterchangeManager.cpp`), which can crash the editor;
+- does not contain the pipeline asset, because only an editor can create it. A technical artist creates it and adds it
+  to the stacks by hand;
+- depends on the Python, Interchange and Data Validation plugins for the editor only, so a packaged game is not affected.
+  Their names come from UE 5.1.
 
 Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
 
