@@ -98,15 +98,30 @@ class MaterialInstanceConstant(Object): ...
 class AssetData:
     def __init__(self, asset: Object) -> None:
         self.asset = asset
-
-    def get_tag_value(self, tag_name: str) -> str | None:
-        return self.asset.tags.get(tag_name)
+        self.asset_name = asset.path.rpartition("/")[2]
 
 
 class AssetRegistryHelpers:
     @staticmethod
     def create_asset_data(asset: Object) -> AssetData:
         return AssetData(asset)
+
+    @staticmethod
+    def get_tag_value(asset_data: AssetData, tag_name: str) -> str | None:
+        return asset_data.asset.tags.get(tag_name)
+
+
+class AssetRegistry:
+    def __init__(self) -> None:
+        self.assets: list[Object] = []
+        self.loading = False
+
+    def is_loading_assets(self) -> bool:
+        return self.loading
+
+    def get_assets_by_path(self, package_path: str) -> list[AssetData] | None:
+        found = [each for each in self.assets if each.path.rpartition("/")[0] == package_path]
+        return [AssetData(each) for each in found] or None
 
 
 class CollisionTraceFlag(Enum):
@@ -219,6 +234,11 @@ class InterchangeFactoryBaseNode(InterchangeBaseNode):
 
     def get_asset_name(self) -> str:
         return self.label
+
+    def set_asset_name(self, asset_name: str) -> bool:
+        if not self.stuck:
+            self.label = asset_name
+        return not self.stuck
 
     def is_enabled(self) -> bool:
         return self.enabled
@@ -371,6 +391,10 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     entries["assets"] = {}
     entries["load_asset"] = lambda name: module.assets.get(name)
     entries["variables"] = {}
+    registry = AssetRegistry()
+    helpers = type("AssetRegistryHelpers", (AssetRegistryHelpers,), {})
+    helpers.get_asset_registry = staticmethod(lambda: registry)  # type: ignore[attr-defined]
+    entries["AssetRegistryHelpers"] = helpers
     library = type("SystemLibrary", (SystemLibrary,), {})
     library.get_console_variable_bool_value = staticmethod(  # type: ignore[attr-defined]
         lambda name: module.variables.get(name, True)

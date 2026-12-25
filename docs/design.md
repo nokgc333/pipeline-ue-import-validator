@@ -262,8 +262,20 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 
 - reads the name, material slots and source polygons of LOD0, and the size of a directly imported PNG or TGA.
   Bounding boxes, collisions and LOD counts can still change, so they stay unknown until after creation;
-- does not judge names yet. The pipeline is not told whether it is a reimport, and a reimport keeps the name of
-  the existing asset (UE 5.1 `InterchangeTaskCreateAsset.cpp`). The check after creation judges the final name;
+- assigns names (`unreal_adapter/assignment.py`) after every other check passed. It cannot see whether it runs for a
+  reimport, so it asks the asset registry for the import folder and the folder of the asset. If an asset there comes
+  from a file with the same name, or with the same ruleset `asset` (another version), the import may be a reimport.
+  Then only the check after creation judges the name, and the import does not stop for it;
+- on such an import it still sets a name that is free, which matters when a file is imported again as a new asset.
+  In a real reimport, UE 5.1 restores the name of the existing asset (`InterchangeTaskCreateAsset.cpp`);
+- never assigns the name of an existing asset, unless that asset certainly comes from the very same file. Paths
+  relative to the source folder of the editor preferences, and files in plugins, cannot be compared;
+- does not assign a name with characters that the engine replaces with `_`, and compares names as the engine writes them;
+- stops a new import with UIV-N001 when the assigned name belongs to another asset, or when another asset of the import
+  has or would get it. Assets of kinds without rules are not compared. A reimport with an unrelated new file
+  can be stopped this way;
+- neither assigns nor judges names while the registry is still loading, or in a folder with characters that the engine
+  replaces, because it could miss an existing asset;
 - matches overrides, exclusions and exceptions against the name that a new asset should get. On a reimport of an
   asset with another name, a pattern for that exact name does not match;
 - counts source polygons. The engine may drop zero-area polygons, so a mesh just above the limit can be stopped
@@ -311,8 +323,6 @@ Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
 
 A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
 was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
-
-Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
 

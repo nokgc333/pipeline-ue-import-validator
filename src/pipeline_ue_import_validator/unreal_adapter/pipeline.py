@@ -5,11 +5,12 @@ from typing import Any
 
 import unreal
 
-from ..core.model import Outcome, Verdict
+from ..core.model import Outcome
 from ..evaluation import evaluate
 from ..messages import Language, notice, printable, resolve_language
+from .assignment import assign_names, judge_names
 from .host import disabled, load_project_configuration, log_problem, show_and_record
-from .nodes import base_name, collect_facts, disable_all
+from .nodes import base_name, collect, disable_all
 
 
 @unreal.uclass()
@@ -37,22 +38,15 @@ def _check(container: Any, files: list[str], base_path: str, language: Language)
     configuration = load_project_configuration()
     if configuration is None:
         return
-    results = [
-        (facts, _without_names(evaluate(facts, configuration)))
-        for facts in collect_facts(container, files, base_path, configuration)
-    ]
-    if any(verdict.outcome is Outcome.BLOCK for _, verdict in results):
+    candidates = list(collect(container, files, base_path, configuration))
+    judged = [(each, evaluate(each.facts, configuration)) for each in candidates]
+    verdicts, renamed = judge_names(judged, files, configuration)
+    if any(verdict.outcome is Outcome.BLOCK for verdict in verdicts):
         _stop(container, files, language)
-    show_and_record(configuration, results, language)
-
-
-def _without_names(verdict: Verdict) -> Verdict:
-    """Leave names undecided: a reimport keeps the name of the existing asset, not this one."""
-    names = {"UIV-N001", "UIV-N002"}
-    return Verdict(
-        tuple(finding for finding in verdict.findings if finding.rule_id not in names),
-        (*verdict.undetermined, *(f.rule_id for f in verdict.findings if f.rule_id in names)),
-    )
+    else:
+        assign_names(renamed, language)
+    facts = [each.facts for each in candidates]
+    show_and_record(configuration, list(zip(facts, verdicts, strict=True)), language)
 
 
 def _stop(container: Any, files: list[str], language: Language) -> None:

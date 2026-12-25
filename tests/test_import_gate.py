@@ -133,20 +133,6 @@ def test_exceptions_use_the_name_that_the_asset_should_get(run: Import) -> None:
     assert enabled_after(run, other, "D:/work/pillar_model_v001.fbx") == {False}
 
 
-@pytest.mark.parametrize("mode", ["assign", "check"])
-def test_names_are_left_to_the_check_after_creation(run: Import, project: Path, mode: str) -> None:
-    # A reimport keeps the name of the existing asset, which is not known at this point.
-    toml = project / "pipeline.toml"
-    text = toml.read_text(encoding="utf-8")
-    toml.write_text(text.replace('"assign"', f'"{mode}"'), encoding="utf-8")
-    for name in ("rock", "rock-1"):
-        container = fake.InterchangeBaseNodeContainer(*mesh(name=name))
-        assert run(container, f"{name}.fbx") == []
-        assert enabled(container) == {True}
-    both = run(fake.InterchangeBaseNodeContainer(*mesh(82_000, "rock-1")), "rock-1.fbx")
-    assert ["UIV-P001" in line for _, line in both] == [False, True]
-
-
 def test_texture_size_comes_from_the_source_file(run: Import, tmp_path: Path) -> None:
     def png(width: int) -> str:
         header = b"IHDR" + struct.pack(">IIBBBBB", width, 64, 8, 2, 0, 0, 0)

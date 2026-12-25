@@ -39,7 +39,8 @@ def _source(asset: Any) -> str | None:
 
 def _tag(asset: Any, name: str, pattern: str) -> tuple[int, ...] | None:
     """Read positive numbers from a value that the engine shows in the Content Browser."""
-    value = unreal.AssetRegistryHelpers.create_asset_data(asset).get_tag_value(name)
+    helpers = unreal.AssetRegistryHelpers
+    value = helpers.get_tag_value(helpers.create_asset_data(asset), name)
     match = re.fullmatch(pattern, str(value), re.ASCII)
     numbers = tuple(map(int, match.groups())) if match else ()
     return numbers if numbers and all(numbers) else None
@@ -100,7 +101,7 @@ def identify(asset: Any) -> AssetFacts | None:
         kind=kind,
         stage=Stage.POST_CREATION,
         name=name,
-        path=asset_path(folder, None, name),
+        path=asset_path(folder, name),
         source=_source(asset),
     )
 
