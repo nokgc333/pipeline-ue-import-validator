@@ -38,8 +38,8 @@ Reports are in scope when they show that:
 - the tool changes a file or an existing asset in any other way, or writes or deletes through a link that leaves the
   project;
 - a small input makes the tool hang, use memory without a limit, or crash the editor;
-- a measurement that is missing or outside the valid range is reported as passed. Only the header of an image is read
-  before creation, so damage in the pixels is not noticed.
+- a measurement that is missing or outside the valid range is reported as passed, although `on_unknown` is not
+  `"warning"`. Only the header of an image is read before creation, so damage in the pixels is not noticed.
 
 Out of scope:
 
