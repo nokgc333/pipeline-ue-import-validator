@@ -11,14 +11,14 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 
 ## Status
 
-0.2.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
+0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
 The part that runs inside the editor is written, but it has never run in a real one, and its installation steps are
 a draft. Do not rely on it to stop imports.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
 
-Prerequisite: [uv](https://docs.astral.sh/uv/). The package is not on PyPI yet.
+Prerequisite: [uv](https://docs.astral.sh/uv/). The examples are only in the repository:
 
 ```sh
 git clone https://github.com/nokgc333/pipeline-ue-import-validator
@@ -30,6 +30,9 @@ uv run pipeline-ue-import-validator check-facts examples/violations.json --proje
 It judges the assets described in [examples/violations.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/violations.json) and exits with 1.
 [examples/passing.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/passing.json) has assets that pass.
 Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
+
+To use the command in your own project, install it with `uv tool install pipeline-ue-import-validator`.
+The settings below also need the `pipeline-init` command: `uv tool install pipeline-init`.
 
 ## Checks
 
@@ -66,9 +69,10 @@ Editor notifications and the message log are not supported yet.
 
 ### Installation (draft)
 
-They need UE 5.4 or later. These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
+The plugin needs UE 5.4 or later. These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
 
-1. Build the plugin with `uv run python scripts/build_plugin.py`. The zip in `dist/` contains everything it needs.
+1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
+   It contains everything the plugin needs.
 2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
 3. Create an *Interchange Python Pipeline* asset, and choose `ImportValidatorPipeline` as its Python class.
 4. In the project settings, under Interchange, add that asset as the last pipeline of every stack, for content and for
@@ -125,7 +129,6 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 - A check of everything above in a real engine.
 - Editor notifications and the message log.
-- A package on PyPI.
 
 ## Design
 
