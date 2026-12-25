@@ -24,6 +24,7 @@ BASE = "tool.ue-import-validator"
 DESIGN = Path(__file__).parents[1] / "docs" / "design.md"
 MESH = {
     "max_triangles": 0,
+    "nanite_max_triangles": 0,
     "min_size_cm": 0,
     "max_size_cm": 0.0,
     "min_lods": 0,

@@ -80,6 +80,7 @@ LOOSER: dict[str, Callable[[int], Any]] = {
     "min_size_cm": lambda value: value - 1 if value else None,
     "max_size_cm": lambda value: value + 1,
     "max_triangles": lambda value: value + 1,
+    "nanite_max_triangles": lambda value: value + 1,
     "min_lods": lambda value: value - 1 if value else None,
     "lod_required_above_triangles": lambda value: value + 1,
     "require_collision": lambda value: False,
@@ -93,7 +94,7 @@ LOOSER: dict[str, Callable[[int], Any]] = {
 def test_loosening_a_limit_never_adds_a_violation() -> None:
     rng = random.Random(35)
     removed: Counter[str] = Counter()
-    for _ in range(10_000):
+    for _ in range(20_000):
         largest = rng.choice([1, 2, 6])
         size = (rng.randint(1, largest), rng.randint(1, largest), rng.randint(1, largest))
         facts = AssetFacts(
@@ -105,6 +106,7 @@ def test_loosening_a_limit_never_adds_a_violation() -> None:
             triangles=rng.choice([None, rng.randint(0, 6)]),
             polygons=rng.choice([None, rng.randint(0, 6)]),
             lods=rng.choice([None, rng.randint(1, 4)]),
+            nanite=rng.choice([None, False, False, False, True]),
             simple_collisions=rng.choice([None, 0, 1]),
             complex_as_simple=rng.choice([None, False, True]),
             material_slots=rng.choice([None, rng.randint(0, 6)]),
@@ -114,6 +116,7 @@ def test_loosening_a_limit_never_adds_a_violation() -> None:
             min_size_cm=rng.randint(0, 3),
             max_size_cm=rng.randint(3, 6),
             max_triangles=rng.randint(0, 6),
+            nanite_max_triangles=rng.randint(0, 6),
             min_lods=rng.randint(0, 4),
             lod_required_above_triangles=rng.randint(0, 6),
             require_collision=rng.random() < 0.7,

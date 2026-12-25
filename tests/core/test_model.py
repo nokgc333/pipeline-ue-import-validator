@@ -69,6 +69,7 @@ def test_dataclass_contracts() -> None:
         "triangles",
         "polygons",
         "lods",
+        "nanite",
         "simple_collisions",
         "complex_as_simple",
         "material_slots",

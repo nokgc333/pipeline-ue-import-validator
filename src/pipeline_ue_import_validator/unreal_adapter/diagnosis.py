@@ -6,7 +6,6 @@ read from the project's ``DefaultEngine.ini``. Whatever cannot be confirmed coun
 
 import os
 import platform
-import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -14,7 +13,7 @@ import unreal
 
 from ..messages import notice, printable, resolve_language
 from ..unreal_ini import pipeline_stacks, read_settings
-from .host import disabled, load_project_configuration, problem_line, project_folder
+from .host import disabled, engine_version, load_project_configuration, problem_line, project_folder
 
 _PLUGIN_CLASSES = {
     "Interchange": "InterchangeStaticMeshFactoryNode",
@@ -49,10 +48,9 @@ def diagnose() -> bool:
 
 
 def _versions() -> Iterator[Line]:
-    version = str(unreal.SystemLibrary.get_engine_version())
-    match = re.match(r"(\d+)\.(\d+)", version)
-    supported = match is not None and (int(match[1]), int(match[2])) >= (5, 4)
-    yield "engine" if supported else "old engine", version
+    version = engine_version()
+    supported = version is not None and version >= (5, 4)
+    yield "engine" if supported else "old engine", str(unreal.SystemLibrary.get_engine_version())
     yield "python", platform.python_version()
 
 

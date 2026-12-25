@@ -59,6 +59,7 @@ GOOD_MESH = AssetFacts(
     size_cm=(1.0, 2.0, 3.0),
     triangles=100,
     lods=2,
+    nanite=False,
     simple_collisions=1,
     complex_as_simple=False,
     material_slots=1,
@@ -70,6 +71,7 @@ BAD_MESH = replace(
     size_cm=(1.0, 2.0, 30.0),
     triangles=101,
     lods=1,
+    nanite=False,
     simple_collisions=0,
     material_slots=2,
 )

@@ -11,6 +11,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 4000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -24,6 +25,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 4000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -37,6 +39,7 @@
       "size_cm": [0.4, 0.4, 0.05],
       "triangles": 4000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -50,6 +53,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 82000,
       "lods": 3,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -63,6 +67,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 20000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1
@@ -76,6 +81,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 4000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 0,
       "complex_as_simple": false,
       "material_slots": 1
@@ -89,6 +95,7 @@
       "size_cm": [120, 80, 200],
       "triangles": 4000,
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 6
@@ -101,6 +108,7 @@
       "source": "barrel_model_v001.fbx",
       "size_cm": [120, 80, 200],
       "lods": 1,
+      "nanite": false,
       "simple_collisions": 1,
       "complex_as_simple": false,
       "material_slots": 1

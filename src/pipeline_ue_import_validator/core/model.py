@@ -49,6 +49,7 @@ class AssetFacts:
     triangles: int | None = None
     polygons: int | None = None
     lods: int | None = None
+    nanite: bool | None = None
     simple_collisions: int | None = None
     complex_as_simple: bool | None = None
     material_slots: int | None = None
@@ -59,6 +60,7 @@ class AssetFacts:
 class Limits:
     """Hold resolved limits; None means unconfigured.
 
+    nanite_max_triangles replaces max_triangles for meshes with Nanite.
     max_texture_size limits the longest edge in pixels. Validation of configured
     values belongs to the later configuration layer.
     """
@@ -66,6 +68,7 @@ class Limits:
     min_size_cm: float | None = None
     max_size_cm: float | None = None
     max_triangles: int | None = None
+    nanite_max_triangles: int | None = None
     min_lods: int | None = None
     lod_required_above_triangles: int | None = None
     require_collision: bool = False

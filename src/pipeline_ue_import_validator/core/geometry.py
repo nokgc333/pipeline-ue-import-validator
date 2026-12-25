@@ -23,16 +23,31 @@ def check_size(facts: AssetFacts, limits: Limits) -> Verdict:
     return violation(facts, "UIV-S001", longest, violated)
 
 
-def check_triangles(facts: AssetFacts, limits: Limits) -> Verdict:
+def _triangles_within(facts: AssetFacts, limit: int | None) -> Verdict:
     """Use known LOD0 triangles, or prove excess from polygons; otherwise defer."""
-    if limits.max_triangles is None:
+    if limit is None:
         return Verdict()
     if facts.triangles is not None and facts.triangles >= 0:
         measured = facts.triangles
-        if measured <= limits.max_triangles:
+        if measured <= limit:
             return Verdict()
-    elif facts.polygons is not None and facts.polygons > limits.max_triangles:
+    elif facts.polygons is not None and facts.polygons > limit:
         measured = facts.polygons
     else:
         return undetermined("UIV-P001")
-    return violation(facts, "UIV-P001", measured, limits.max_triangles)
+    return violation(facts, "UIV-P001", measured, limit)
+
+
+def check_triangles(facts: AssetFacts, limits: Limits) -> Verdict:
+    """Apply the limit for the Nanite state; when that is unknown, both limits must agree."""
+    ordinary = _triangles_within(facts, limits.max_triangles)
+    if limits.nanite_max_triangles is None or facts.nanite is False:
+        return ordinary
+    special = _triangles_within(facts, limits.nanite_max_triangles)
+    if facts.nanite or special == ordinary:
+        return special
+    if ordinary.findings and special.findings:
+        # Name the looser limit, which is certainly exceeded.
+        loose = (limits.max_triangles or 0) > limits.nanite_max_triangles
+        return ordinary if loose else special
+    return undetermined("UIV-P001")

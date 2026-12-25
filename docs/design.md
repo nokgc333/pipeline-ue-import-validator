@@ -120,7 +120,9 @@ The table lists defaults. Decisions require enabled rules and available facts. E
 Collision requires at least one simple shape when `require_collision = true`. `allow_complex_as_simple` controls complex-as-simple collision; its default is false.
 FR-015 (Should): Nanite-enabled meshes always skip the LOD check, with or without a Nanite-specific limit.
 They use `nanite_max_triangles` when provided, otherwise the ordinary `max_triangles`.
-If the Nanite state is unknown, the LOD check is undetermined.
+If the Nanite state is unknown, the LOD check is undetermined, unless the mesh passes it either way.
+With both limits, an unknown state decides the triangle check only if both limits give the same result.
+A facts file for `check-facts` therefore needs `nanite` for a mesh with fewer LODs than `min_lods`.
 
 ## Key behaviors
 
@@ -186,6 +188,7 @@ exclude = ["Content/ThirdParty/**"]
 new_asset = "assign"
 [tool.ue-import-validator.static_mesh]
 max_triangles = 50000
+nanite_max_triangles = 2000000
 min_size_cm = 1.0
 max_size_cm = 5000.0
 min_lods = 3
@@ -301,7 +304,8 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
   Allow a larger size for its folder with an override;
 - cannot count collisions while the game plays in the editor, so validating a mesh then gives UIV-X002;
 - with Nanite, counts `NaniteTriangles`, because the ordinary count belongs to the reduced fallback mesh.
-  The LOD check does not yet skip Nanite meshes (FR-015);
+  Skeletal meshes have a Nanite setting since UE 5.5. Whether they have this tag is not verified; without it, the
+  count becomes UIV-X002;
 - a measurement that failed becomes UIV-X002. Zero triangles, zero LODs and negative counts are failures, not values;
 - writes one report for each asset with findings, because the notification arrives for each asset separately;
 - Data Validation measures again every time, fails on errors and on problems with the check itself, and does not

@@ -12,6 +12,7 @@ from .settings import MAX_INTEGER, Reader, SettingsError
 _FORMAT = "ue-import-facts"
 _KEYS = {field.name for field in fields(AssetFacts)}
 _COUNTS = ("triangles", "polygons", "lods", "simple_collisions", "material_slots")
+_FLAGS = ("nanite", "complex_as_simple")
 
 
 class FactsError(SettingsError):
@@ -20,6 +21,10 @@ class FactsError(SettingsError):
 
 def _is_text(value: object) -> bool:
     return isinstance(value, str) and 0 < len(value) <= 1024
+
+
+def _is_boolean(value: object) -> bool:
+    return isinstance(value, bool)
 
 
 def _is_integer(value: object) -> bool:
@@ -59,9 +64,7 @@ def _asset(reader: Reader, value: object, key: str) -> AssetFacts:
             "size_cm", lambda item: _is_list(item, 3, _is_number), "three finite numbers"
         ),
         "size_px": optional("size_px", lambda item: _is_list(item, 2, _is_integer), "two integers"),
-        "complex_as_simple": optional(
-            "complex_as_simple", lambda item: isinstance(item, bool), "a boolean"
-        ),
+        **{name: optional(name, _is_boolean, "a boolean") for name in _FLAGS},
         **{name: optional(name, _is_integer, "a 64-bit integer") for name in _COUNTS},
     }
     return AssetFacts(

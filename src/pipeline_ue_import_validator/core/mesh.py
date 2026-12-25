@@ -7,9 +7,9 @@ from .model import AssetFacts, AssetKind, Limits, Verdict
 def check_lods(facts: AssetFacts, limits: Limits) -> Verdict:
     """Require enough LODs above an optional triangle threshold; defer unknowns.
 
-    Every mesh has LOD0, so a minimum of one is always met.
+    Every mesh has LOD0, so a minimum of one is always met. Nanite replaces LODs.
     """
-    if limits.min_lods is None or limits.min_lods <= 1:
+    if limits.min_lods is None or limits.min_lods <= 1 or facts.nanite:
         return Verdict()
     lods = facts.lods
     if lods is not None and lods >= limits.min_lods:
@@ -25,7 +25,7 @@ def check_lods(facts: AssetFacts, limits: Limits) -> Verdict:
             applies = None
     if applies is False:
         return Verdict()
-    if lods is None or lods < 1 or applies is None:
+    if lods is None or lods < 1 or applies is None or facts.nanite is None:
         return undetermined("UIV-L001")
     return violation(facts, "UIV-L001", lods, limits.min_lods)
 

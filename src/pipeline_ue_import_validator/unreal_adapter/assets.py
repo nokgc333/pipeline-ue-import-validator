@@ -10,6 +10,7 @@ from typing import Any
 import unreal
 
 from ..core.model import AssetFacts, AssetKind, Stage
+from .host import engine_version
 from .nodes import asset_path, base_name
 
 
@@ -67,13 +68,14 @@ def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
     tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     shapes = (tools.get_simple_collision_count(mesh), tools.get_convex_collision_count(mesh))
     # With Nanite, the ordinary triangle count belongs to the reduced fallback mesh.
-    nanite = tools.get_nanite_settings(mesh).enabled
+    nanite = bool(tools.get_nanite_settings(mesh).enabled)
     return {
         "size_cm": _geometry_size(mesh),
         "triangles": _count(mesh, "NaniteTriangles")
         if nanite
         else mesh.get_num_triangles(0) or None,
         "lods": mesh.get_num_lods() or None,
+        "nanite": nanite,
         "simple_collisions": sum(shapes) if min(shapes) >= 0 else None,  # negative: failed
         "complex_as_simple": tools.get_collision_complexity(mesh)
         == unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE,
@@ -81,11 +83,26 @@ def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
     }
 
 
+def _skeletal_nanite(mesh: Any) -> bool | None:
+    """Return whether Nanite is on, or None if that cannot be read."""
+    try:
+        # Not an attribute: Python shows only some properties that way (UE 5.1 PyGenUtil.cpp).
+        return bool(mesh.get_editor_property("nanite_settings").enabled)
+    except Exception:
+        # Skeletal meshes have this setting since UE 5.5, so before it Nanite is certainly off.
+        version = engine_version()
+        return False if version is not None and version < (5, 5) else None
+
+
 def _measure_skeletal_mesh(mesh: Any) -> dict[str, Any]:
     half = mesh.get_imported_bounds().box_extent
+    nanite = _skeletal_nanite(mesh)
     return {
         "size_cm": (half.x * 2, half.y * 2, half.z * 2),
-        "triangles": _count(mesh, "Triangles"),
+        "triangles": None
+        if nanite is None
+        else _count(mesh, "NaniteTriangles" if nanite else "Triangles"),
+        "nanite": nanite,
         "lods": unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh) or None,
         "material_slots": len(mesh.get_editor_property("materials")),
     }
