@@ -129,7 +129,12 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 ## Design
 
-See [the design document](docs/design.md) for scope, architecture, interfaces and known limits.
+See [the design document](docs/design.md) for scope, architecture, interfaces and known limits,
+and [the decision records](docs/adr/README.md) for the reasons.
+
+## Security
+
+See the [security policy](SECURITY.md). This tool prevents mistakes, not attacks.
 
 ## Development
 
