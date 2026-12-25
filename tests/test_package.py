@@ -38,3 +38,15 @@ def test_only_stable_parts_of_the_one_dependency_are_imported() -> None:
         "pipeline_init.config.rulesets.RulesetError",
         "pipeline_init.errors.PipelineInitError",
     }
+
+
+def test_readme_links_work_on_pypi() -> None:
+    readme = (PYPROJECT.parent / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\(([^)]+)\)", readme)
+    assert len(targets) > 10
+    assert [target for target in targets if not target.startswith("https://")] == []
+    # Files of this repository must exist, because these links are not followed anywhere else.
+    own = re.compile(r"https://[^/]+/nokgc333/pipeline-ue-import-validator/(?:blob/)?main/([^#]+)")
+    files = [match[1] for target in targets if (match := own.match(target))]
+    assert len(files) > 5
+    assert [file for file in files if not (PYPROJECT.parent / file).is_file()] == []

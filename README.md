@@ -1,20 +1,20 @@
 # pipeline-ue-import-validator
 
-English | [日本語](README.ja.md)
+English | [日本語](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/README.ja.md)
 
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
 Checks one asset at the moment it is imported into Unreal Engine, stops the import when it breaks a rule, and explains why.
 **The Unreal Engine part has only been tested against a fake engine. Nothing has been verified in Unreal Engine 5.4 or later.**
 
-![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](docs/images/examples.svg)
+![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](https://raw.githubusercontent.com/nokgc333/pipeline-ue-import-validator/main/docs/images/examples.svg)
 
 ## Status
 
 0.2.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
 The part that runs inside the editor is written, but it has never run in a real one, and its installation steps are
 a draft. Do not rely on it to stop imports.
-The [design document](docs/design.md) lists what was only read in engine source or documentation.
+The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
 
@@ -27,8 +27,8 @@ uv sync
 uv run pipeline-ue-import-validator check-facts examples/violations.json --project examples
 ```
 
-It judges the assets described in [examples/violations.json](examples/violations.json) and exits with 1.
-[examples/passing.json](examples/passing.json) has assets that pass.
+It judges the assets described in [examples/violations.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/violations.json) and exits with 1.
+[examples/passing.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/passing.json) has assets that pass.
 Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
 
 ## Checks
@@ -109,7 +109,7 @@ max_material_slots = 4
 max_size = 4096
 ```
 
-[examples/pipeline.toml](examples/pipeline.toml) shows more settings: exclusions, limits for one folder, and
+[examples/pipeline.toml](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/pipeline.toml) shows more settings: exclusions, limits for one folder, and
 exceptions that need a reason and an approver and can have an expiry date. Set `nanite_max_triangles` to give Nanite
 meshes their own limit.
 
@@ -129,12 +129,12 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 ## Design
 
-See [the design document](docs/design.md) for scope, architecture, interfaces and known limits,
-and [the decision records](docs/adr/README.md) for the reasons.
+See [the design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) for scope, architecture, interfaces and known limits,
+and [the decision records](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/adr/README.md) for the reasons.
 
 ## Security
 
-See the [security policy](SECURITY.md). This tool prevents mistakes, not attacks.
+See the [security policy](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/SECURITY.md). This tool prevents mistakes, not attacks.
 
 ## Development
 
@@ -149,4 +149,4 @@ uv run mypy
 
 ## License
 
-[MIT](LICENSE) © 2026 Naoki Kaneko.
+[MIT](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/LICENSE) © 2026 Naoki Kaneko.
