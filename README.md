@@ -12,8 +12,8 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 ## Status
 
 0.2.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
-The part that runs inside the editor is written, but it has never run in a real one, and there are no installation
-steps yet. Do not rely on it to stop imports.
+The part that runs inside the editor is written, but it has never run in a real one, and its installation steps are
+a draft. Do not rely on it to stop imports.
 The [design document](docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -50,8 +50,7 @@ Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LAN
 ## In Unreal Engine
 
 This is what the editor part is written to do. None of it is verified in a real engine yet.
-It works only after its pipeline is the last one in every Interchange pipeline stack, and `register()` runs when the
-editor starts. Nothing does either of them for you yet.
+It works only with the plugin, and only after you make its pipeline the last one in every Interchange pipeline stack.
 
 - **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
   or an invalid character in a name. Other files continue. Assets imported before this tool was added are reimported
@@ -64,6 +63,25 @@ editor starts. Nothing does either of them for you yet.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
 Editor notifications and the message log are not supported yet.
+
+### Installation (draft)
+
+These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
+
+1. Build the plugin with `uv run python scripts/build_plugin.py`. The zip in `dist/` contains everything it needs.
+2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
+3. Create an *Interchange Python Pipeline* asset, and choose `ImportValidatorPipeline` as its Python class.
+4. In the project settings, under Interchange, add that asset as the last pipeline of every stack, for content and for
+   levels.
+5. Restart the editor and run this in its Python console. Every line must start with `OK`.
+
+```python
+from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose
+
+diagnose()
+```
+
+To turn the checks off, start the editor with the environment variable `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1`.
 
 ## Settings
 
@@ -101,7 +119,7 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 ## Planned
 
-- A plugin with installation steps, and a check of every step above in a real engine.
+- A check of everything above in a real engine.
 - Editor notifications and the message log.
 - A package on PyPI.
 
