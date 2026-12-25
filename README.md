@@ -50,12 +50,15 @@ Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LAN
 ## In Unreal Engine
 
 This is what the editor part is written to do. None of it is verified in a real engine yet.
+It works only after its pipeline is the last one in every Interchange pipeline stack, and `register()` runs when the
+editor starts. Nothing does either of them for you yet.
 
-- **Before creation:** a source file with an error creates no assets. Other files continue.
-- **Names:** a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`. A name that belongs to
-  another asset stops the import. Existing assets are never renamed.
-- **After creation:** each new asset is measured again. Nothing is deleted. Data Validation repeats the checks on
-  save, and fails for remaining errors.
+- **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
+  or a wrong name. Other files continue. Assets imported before this tool was added are reimported without this step.
+- **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
+  They are reported, and nothing is deleted. Data Validation repeats the checks on save, and fails for remaining errors.
+- **Names:** with `new_asset = "assign"`, a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`.
+  If another asset has that name, the import stops, unless it may be a reimport. Existing assets are never renamed.
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
@@ -103,7 +106,7 @@ Warnings, undecided rules and assets that were not checked are shown but exit wi
 
 ## Design
 
-See [the design document](docs/design.md) for scope, architecture, and planned interfaces.
+See [the design document](docs/design.md) for scope, architecture, interfaces and known limits.
 
 ## Development
 
