@@ -33,6 +33,7 @@ PIPELINE_INIT_LANG=ja uv run pipeline-ue-import-validator check-facts examples/v
 Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから、最後のコマンドの `uv` 以降を実行する。
 
 自分のプロジェクトで使うには、`uv tool install pipeline-ue-import-validator` で入れる。
+下の設定には `pipeline-init` のコマンドも要る。`uv tool install pipeline-init` で入れる。
 
 ## 検査
 

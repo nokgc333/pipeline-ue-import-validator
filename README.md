@@ -32,6 +32,7 @@ It judges the assets described in [examples/violations.json](https://github.com/
 Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
 
 To use the command in your own project, install it with `uv tool install pipeline-ue-import-validator`.
+The settings below also need the `pipeline-init` command: `uv tool install pipeline-init`.
 
 ## Checks
 
