@@ -1,6 +1,7 @@
 """Assign names in a fake Unreal Engine. Real engine behavior is not verified here."""
 
 from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -311,7 +312,7 @@ def test_a_stopped_reimport_leaves_the_existing_asset_alone(
     run: Import, registry: fake.AssetRegistry
 ) -> None:
     existing = asset("/Game/Props/SM_tree", DEFAULT)
-    before = dict(vars(existing))
+    before = deepcopy(vars(existing))
     registry.assets = [existing]
     container = fake.InterchangeBaseNodeContainer(
         fake.InterchangeStaticMeshFactoryNode("f", "tree", [], {f"s{n}": "m" for n in range(5)})
