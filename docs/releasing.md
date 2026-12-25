@@ -5,6 +5,8 @@ Publishing uses PyPI Trusted Publishing, so no token is stored. The workflow
 
 ## One-time setup (maintainer)
 
+Do both steps before the first release. Without step 2, GitHub creates the environment itself, without a reviewer.
+
 1. On PyPI, with an account protected by two factors, add a *pending publisher*: project
    `pipeline-ue-import-validator`, owner `nokgc333`, repository `pipeline-ue-import-validator`, workflow `release.yml`,
    environment `pypi`. The name is reserved only when the first publish succeeds.

@@ -22,6 +22,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.11"
+          enable-cache: false # a release must not depend on earlier runs
       - name: Check that the tag matches the package version
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -29,13 +30,14 @@ jobs:
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           test "v${version}" = "${TAG}" || { echo "tag ${TAG} does not match version ${version}"; exit 1; }
       - run: uv build
-      - run: uv sync --locked
-      - run: uv run python scripts/build_plugin.py --output plugin-dist
+      # Upload before any development dependency runs, so that none can change the package.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
           if-no-files-found: error
+      - run: uv sync --locked
+      - run: uv run python scripts/build_plugin.py --output plugin-dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin
@@ -57,7 +59,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "${TAG}" plugin-dist/*.zip --repo "${GITHUB_REPOSITORY}"
+        run: gh release upload "${TAG}" plugin-dist/*.zip --clobber --repo "${GITHUB_REPOSITORY}"
 
   publish:
     name: publish
