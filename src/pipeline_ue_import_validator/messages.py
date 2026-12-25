@@ -187,6 +187,72 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "en": "WARNING The import checks are disabled by {detail}.",
         "ja": "WARNING {detail}により、取り込みの検査は無効です。",
     },
+    "engine": {
+        "en": "OK Unreal Engine {detail}",
+        "ja": "OK Unreal Engine {detail}",
+    },
+    "old engine": {
+        "en": "ERROR Unreal Engine 5.4 or later is required. This is {detail}.",
+        "ja": "ERROR Unreal Engine 5.4以上が必要です。現在は{detail}です。",
+    },
+    "python": {
+        "en": "OK Python {detail}",
+        "ja": "OK Python {detail}",
+    },
+    "plugins": {
+        "en": "OK Required plugins are enabled: {detail}",
+        "ja": "OK 必要なプラグインは有効です: {detail}",
+    },
+    "missing plugins": {
+        "en": "ERROR Enable these plugins: {detail}",
+        "ja": "ERROR 次のプラグインを有効にしてください: {detail}",
+    },
+    "settings": {
+        "en": "OK The settings of {detail} can be read.",
+        "ja": "OK {detail}の設定を読み込めます。",
+    },
+    "no settings": {
+        "en": "ERROR pipeline.toml has no {detail} table, so nothing is checked.",
+        "ja": "ERROR pipeline.tomlに{detail}の表が無いため、何も検査しません。",
+    },
+    "gate": {
+        "en": "OK The pipeline that stops imports is the last one of: {detail}. "
+        "Assets that were imported without it are also reimported without it.",
+        "ja": "OK 取り込みを止めるパイプラインは、次の列の最後にあります: {detail}。"
+        "これを使わずに取り込んだアセットは、再取り込みでも使われません。",
+    },
+    "no gate": {
+        "en": "ERROR Imports are NOT stopped before creation. In the Interchange project "
+        "settings, add the pipeline as the last one of each list in: {detail}",
+        "ja": "ERROR 取り込みは入口では止まりません。Interchangeのプロジェクト設定で、"
+        "次の列にある全ての一覧の最後にパイプラインを足してください: {detail}",
+    },
+    "no stacks": {
+        "en": "ERROR Imports are NOT stopped before creation. Config/DefaultEngine.ini has no "
+        "readable pipeline stacks for: {detail}. In the Interchange project settings, add the "
+        "pipeline as the last one of each stack.",
+        "ja": "ERROR 取り込みは入口では止まりません。Config/DefaultEngine.iniから、"
+        "次のパイプラインの列を読み取れません: {detail}。"
+        "Interchangeのプロジェクト設定で、各列の最後にパイプラインを足してください。",
+    },
+    "bypass": {
+        "en": "ERROR Some files are not stopped before creation, because Interchange does not "
+        "import them. Turn on: {detail}",
+        "ja": "ERROR Interchangeで取り込まれないため、入口で止まらないファイルがあります。"
+        "次を有効にしてください: {detail}",
+    },
+    "connected": {
+        "en": "OK Connected: {detail}",
+        "ja": "OK 接続済み: {detail}",
+    },
+    "no import check": {
+        "en": "ERROR The check after an import is not connected. Call {detail} at startup.",
+        "ja": "ERROR 取り込んだ後の検査が接続されていません。起動時に{detail}を呼んでください。",
+    },
+    "no validation": {
+        "en": "ERROR The Data Validation check is not connected. Call {detail} at startup.",
+        "ja": "ERROR データ検証の検査が接続されていません。起動時に{detail}を呼んでください。",
+    },
     "no report": {
         "en": "WARNING The report file could not be written: {detail}",
         "ja": "WARNING 結果のファイルを書けませんでした: {detail}",

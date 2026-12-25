@@ -9,6 +9,9 @@ from . import pipeline  # noqa: F401  (the engine must know the class of the pip
 from .host import disabled
 from .validator import ImportedAssetValidator, on_asset_post_import
 
+# The engine cannot list its validators, so the self-diagnosis looks here.
+added_validators: list[ImportedAssetValidator] = []
+
 
 def register() -> None:
     """Add the checks after an import and in Data Validation; calling it again is harmless.
@@ -20,4 +23,6 @@ def register() -> None:
     imports = unreal.get_editor_subsystem(unreal.ImportSubsystem)
     imports.on_asset_post_import.add_callable_unique(on_asset_post_import)
     validators = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
-    validators.add_validator(ImportedAssetValidator())
+    validator = ImportedAssetValidator()
+    validators.add_validator(validator)
+    added_validators[:] = [validator]

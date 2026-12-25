@@ -296,6 +296,22 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
   claim to have validated assets without rules;
 - `register()` must run when the editor starts. The installation steps are settled on a real engine.
 
+Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
+
+- logs one `OK`, `WARNING` or `ERROR` line for each condition and returns whether all of them are met;
+- recognizes plugins by the classes they add, because the function that lists plugins needs another plugin;
+- reads the pipeline stacks from `Config/DefaultEngine.ini`, because the UE 5.5 Python reference has no class for the
+  Interchange project settings. The format follows `BaseEngine.ini` of UE 5.1. Overrides for one user or platform
+  are not seen;
+- requires this tool as the last pipeline of every stack, for content and for levels, because any stack can be chosen.
+  The same holds for the separate lists that newer versions keep for single translators;
+- treats settings that it cannot parse completely, and pipelines that it cannot load, as unprotected;
+- reports the switches `Interchange.FeatureFlags.Import.*` that are off for everything, FBX, glTF, OBJ, PNG or TGA. Confirm
+  on a real engine that these names still exist, because a missing one also reads as off.
+
+A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
+was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
+
 Name assignment must first find a way to recognize a reimport. Then names can also be judged before creation.
 
 ## Safety principles
