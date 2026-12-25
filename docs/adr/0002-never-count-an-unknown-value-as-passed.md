@@ -24,7 +24,9 @@ limit is a violation, and a mesh with enough LODs passes whether or not it uses 
 
 ## Consequences
 
-- Good: "passed" always means that every configured rule was really checked.
+- Good: a result of `pass` means that every rule with a limit was decided. A kind of asset without a prefix in the
+  shared settings has no naming rule.
+- Bad: Data Validation has no third result. With `on_unknown = "warning"`, it accepts such an asset with a warning.
 - Good: the message names the missing measurement instead of a violation that may not exist.
 - Bad: a change in the engine that breaks a measurement stops work until someone fixes it or sets `on_unknown`.
 

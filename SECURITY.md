@@ -27,15 +27,19 @@ The part that runs inside Unreal Engine has not been verified in a real engine y
 
 ## Scope
 
-The tool has no network access, no credentials and no personal data. It reads the project settings and the first bytes
-of PNG and TGA files. It writes only reports, below `Saved/PipelineReports/ue-import-validator/` of the project.
+The tool has no network access and handles no credentials. It reads the project settings, which can contain the names of
+approvers, and the first bytes of PNG and TGA files. The only files it writes or deletes are its own reports, below
+`Saved/PipelineReports/ue-import-validator/` of the project. In the editor it also disables the assets of a stopped
+import before they are created, and names new assets if `new_asset = "assign"`.
 
 Reports are in scope when they show that:
 
 - a settings file, a facts file, an image or an asset name can run code;
-- the tool writes, replaces or deletes anything other than its own reports, or follows a link out of the project;
+- the tool changes a file or an existing asset in any other way, or writes or deletes through a link that leaves the
+  project;
 - a small input makes the tool hang, use memory without a limit, or crash the editor;
-- a broken input is reported as passed.
+- a measurement that is missing or outside the valid range is reported as passed. Only the header of an image is read
+  before creation, so damage in the pixels is not noticed.
 
 Out of scope:
 

@@ -18,7 +18,7 @@ error.
 ## Decision
 
 Stop every asset of a source file with at least one error, and let the other files of the same import continue. List
-all errors of the file at once.
+all errors that are known before creation at once.
 
 ## Consequences
 
