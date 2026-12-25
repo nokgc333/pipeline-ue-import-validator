@@ -54,7 +54,8 @@ It works only after its pipeline is the last one in every Interchange pipeline s
 editor starts. Nothing does either of them for you yet.
 
 - **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
-  or a wrong name. Other files continue. Assets imported before this tool was added are reimported without this step.
+  or an invalid character in a name. Other files continue. Assets imported before this tool was added are reimported
+  without this step.
 - **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
   They are reported, and nothing is deleted. Data Validation repeats the checks on save, and fails for remaining errors.
 - **Names:** with `new_asset = "assign"`, a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`.
