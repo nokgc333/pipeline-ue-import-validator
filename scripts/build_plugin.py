@@ -15,7 +15,7 @@ NAME = "PipelineUeImportValidator"
 SOURCE = ROOT / "plugin" / NAME
 PACKAGE = ROOT / "src" / "pipeline_ue_import_validator"
 PYTHON = "Content/Python"
-SKIPPED = {".pyc", ".pyo"}
+SUPPORTED = ((1, 0, 1), (2,))  # the same range as in pyproject.toml
 
 
 def package_version() -> str:
@@ -35,12 +35,17 @@ def descriptor(version: str) -> bytes:
 
 def dependency_files() -> dict[str, bytes]:
     """Return the installed files of pipeline-init and its license."""
-    distribution = importlib.metadata.distribution("pipeline-init")
+    try:
+        distribution = importlib.metadata.distribution("pipeline-init")
+    except importlib.metadata.PackageNotFoundError:
+        raise SystemExit("pipeline-init is not installed; run: uv sync") from None
+    version = distribution.version
+    lowest, above = SUPPORTED
+    if not lowest <= tuple(int(part) for part in version.split(".") if part.isdigit()) < above:
+        raise SystemExit(f"pipeline-init {version} is not supported; run: uv sync")
     found = {}
     for file in distribution.files or []:
-        if file.suffix in SKIPPED or ".." in file.parts:
-            continue
-        if file.parts[0] == "pipeline_init":
+        if file.parts[0] == "pipeline_init" and "__pycache__" not in file.parts:
             found[f"{PYTHON}/{file.as_posix()}"] = file.read_binary()
         elif file.name == "LICENSE":
             found["Licenses/pipeline-init.txt"] = file.read_binary()
@@ -58,7 +63,7 @@ def plugin_files() -> dict[str, bytes]:
     init = f"{PYTHON}/init_unreal.py"
     files[init] = (SOURCE / init).read_bytes()
     for file in PACKAGE.rglob("*"):
-        if file.is_file() and file.suffix not in SKIPPED:
+        if file.suffix == ".py" or file.name == "py.typed":  # no caches or stray files
             path = file.relative_to(PACKAGE.parent).as_posix()
             files[f"{PYTHON}/{path}"] = file.read_bytes()
     return files | dependency_files()

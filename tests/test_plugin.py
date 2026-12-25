@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -12,6 +13,7 @@ import pytest
 from pipeline_ue_import_validator import __version__
 
 ROOT = Path(__file__).parents[1]
+NAME = "PipelineUeImportValidator"
 # Only the plugin, the standard library and the fake engine can be imported here.
 START = """
 import runpy, sys
@@ -38,8 +40,8 @@ print(log)
 """
 
 
-def build(output: Path) -> Path:
-    script = str(ROOT / "scripts" / "build_plugin.py")
+def build(output: Path, root: Path = ROOT) -> Path:
+    script = str(root / "scripts" / "build_plugin.py")
     run = subprocess.run(
         [sys.executable, script, "--output", str(output)], capture_output=True, text=True
     )
@@ -53,23 +55,43 @@ def archive(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def test_the_plugin_has_one_folder_with_its_version_and_licenses(archive: Path) -> None:
-    assert archive.name == f"PipelineUeImportValidator-{__version__}.zip"
+    assert archive.name == f"{NAME}-{__version__}.zip"
     with zipfile.ZipFile(archive) as plugin:
-        names = plugin.namelist()
-        descriptor = json.loads(
-            plugin.read(f"PipelineUeImportValidator/{archive.stem[:25]}.uplugin")
-        )
-    assert {name.split("/")[0] for name in names} == {"PipelineUeImportValidator"}
-    assert {"LICENSE", "Licenses/pipeline-init.txt"} <= {name.partition("/")[2] for name in names}
-    assert not [name for name in names if "__pycache__" in name or name.endswith(".pyc")]
+        entries = plugin.infolist()
+    names = {entry.filename for entry in entries}
+    assert {name.split("/")[0] for name in names} == {NAME}
+    assert {f"{NAME}/LICENSE", f"{NAME}/Licenses/pipeline-init.txt"} <= names
+    # The same source must always give the same bytes, so no time of a file may get in.
+    assert {entry.date_time for entry in entries} == {(1980, 1, 1, 0, 0, 0)}
+    assert [entry.filename for entry in entries] == sorted(names)
+
+
+def test_the_descriptor_turns_on_everything_that_the_checks_need(archive: Path) -> None:
+    with zipfile.ZipFile(archive) as plugin:
+        descriptor = json.loads(plugin.read(f"{NAME}/{NAME}.uplugin"))
     assert descriptor["VersionName"] == __version__
     assert descriptor["Version"] > 0
+    assert descriptor["EnabledByDefault"] is True
     assert descriptor["CanContainContent"] is True  # or the editor ignores Content/Python
     assert "Modules" not in descriptor  # no C++
+    assert {entry["Name"] for entry in descriptor["Plugins"] if entry["Enabled"]} == {
+        "DataValidation",
+        "Interchange",
+        "InterchangeEditor",
+        "PythonScriptPlugin",
+    }
 
 
-def test_the_same_source_gives_the_same_bytes(archive: Path, tmp_path: Path) -> None:
-    assert build(tmp_path).read_bytes() == archive.read_bytes()
+def test_only_files_of_the_packages_are_included(tmp_path: Path) -> None:
+    copy = tmp_path / "copy"
+    for folder in ("plugin", "scripts", "src"):
+        shutil.copytree(ROOT / folder, copy / folder)
+    shutil.copy(ROOT / "LICENSE", copy)
+    package = copy / "src" / "pipeline_ue_import_validator"
+    for stray in (".DS_Store", "core/model.py.orig", "core/__pycache__/model.cpython-311.pyc"):
+        (package / stray).parent.mkdir(exist_ok=True)
+        (package / stray).write_bytes(b"stray")
+    assert build(tmp_path / "a", copy).read_bytes() == build(tmp_path / "b").read_bytes()
 
 
 def test_the_plugin_works_without_any_other_installation(
@@ -77,7 +99,7 @@ def test_the_plugin_works_without_any_other_installation(
 ) -> None:
     with zipfile.ZipFile(archive) as plugin:
         plugin.extractall(tmp_path / "Plugins")
-    content = tmp_path / "Plugins" / "PipelineUeImportValidator" / "Content" / "Python"
+    content = tmp_path / "Plugins" / NAME / "Content" / "Python"
     run = subprocess.run(
         [sys.executable, "-I", "-S", "-c", START, str(content), str(ROOT / "tests"), str(project)],
         capture_output=True,
