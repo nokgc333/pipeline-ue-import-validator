@@ -75,3 +75,24 @@ def test_forbidden_imports_are_found(package: str, source: str) -> None:
 )
 def test_allowed_imports_pass(package: str, source: str) -> None:
     assert forbidden_imports(source, package) == []
+
+
+def changing_calls(source: str) -> list[str]:
+    """Return engine functions that change, move, save or delete existing assets."""
+    words = {"delete", "rename", "move", "save", "duplicate", "consolidate", "checkout"}
+    return [
+        node.attr
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute)
+        and (words & set(node.attr.split("_")) or node.attr == "set_editor_property")
+    ]
+
+
+def test_the_adapter_never_changes_existing_assets() -> None:
+    assert changing_calls(
+        "lib.delete_asset(p)\ntools.rename_assets(r)\na.set_editor_property(n, 1)"
+    )
+    files = list((PACKAGE / "unreal_adapter").glob("*.py"))
+    assert len(files) > 5
+    for file in files:
+        assert changing_calls(file.read_text(encoding="utf-8")) == [], file

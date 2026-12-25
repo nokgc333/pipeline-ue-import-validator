@@ -305,3 +305,20 @@ def test_names_are_compared_as_the_engine_writes_them(run: Import, project: Path
     log = run(container)
     assert stopped(container) and names(container) == ["SM_oak 1", "oak_1"]
     assert any("UIV-N001 SM_oak_1" in line for _, line in log)
+
+
+def test_a_stopped_reimport_leaves_the_existing_asset_alone(
+    run: Import, registry: fake.AssetRegistry
+) -> None:
+    existing = asset("/Game/Props/SM_tree", DEFAULT)
+    before = dict(vars(existing))
+    registry.assets = [existing]
+    container = fake.InterchangeBaseNodeContainer(
+        fake.InterchangeStaticMeshFactoryNode("f", "tree", [], {f"s{n}": "m" for n in range(5)})
+    )
+    log = run(container, DEFAULT)
+    assert any("UIV-M001" in line for _, line in log)
+    assert stopped(container)
+    assert names(container) == ["tree"]
+    assert registry.assets == [existing]
+    assert vars(existing) == before
