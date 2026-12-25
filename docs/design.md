@@ -347,7 +347,7 @@ was added are therefore reimported without the gate. The check after creation an
 ## Safety principles
 
 SEC-001–SEC-004: never execute configuration; read fixed-length PNG/TGA headers without decoding pixels.
-Validate header ranges; corrupt or truncated inputs become undetermined. Do not accept user regexes;
+Validate header ranges; corrupt or truncated headers become undetermined; damage after the header is not noticed. Do not accept user regexes;
 bound path and type lengths. Clean up only report files named by this tool within its output directory.
 SEC-005–SEC-006: keep only the stated runtime dependency; use Trusted Publishing without stored tokens.
 This prevents mistakes, not hostile bypass: disabling the plugin removes enforcement.
