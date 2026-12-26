@@ -5,15 +5,15 @@
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
 Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、規則に違反していれば取り込みを止めて理由を示すツール。
-**Unreal Engineの中で動く部分は、擬似のエンジンでしかテストしていない。Unreal Engine 5.4以上では、まだ何も検証していない。**
+**Unreal Engineの中で動く部分を試したのは、Mac上のUE 5.5.4だけ。まだ確かめていないことは、[検証の結果](docs/ue-check.md)（英語）にある。**
 
 ![check-factsで違反の見本を判定した端末の出力。各行に測定値・上限・直し方がある](docs/images/examples.svg)
 
 ## 状態
 
 0.3.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
-エディターの中で動く部分は作ってあるが、本物のエディターで動かしたことは無く、導入の手順もまだ案である。
-取り込みを止める手段として、まだ当てにしないこと。
+エディターの中で動く部分は、UE 5.5.4で取り込みを止められる。UE 5.4、5.5より新しい版、Windows、エディターからの提出は、
+まだ試していない。この検証で見つけた違いの修正は、0.3.0には入っていない。
 エンジンのソースや文書で読んだだけの事柄は、[設計書](docs/design.md)に一覧がある。
 
 ## Unreal Engine無しで試す
@@ -29,7 +29,7 @@ PIPELINE_INIT_LANG=ja uv run pipeline-ue-import-validator check-facts examples/v
 
 [examples/violations.json](examples/violations.json) に書いたアセットを判定し、終了コード1で終わる。
 [examples/passing.json](examples/passing.json) には、合格するアセットがある。
-メッセージの言語はシステムの言語に従い、`PIPELINE_INIT_LANG` に `en` か `ja` を設定すると選べる。
+メッセージの言語は、コマンドではシステムの言語、エディターの中ではエディターの言語に従う。`PIPELINE_INIT_LANG` に `en` か `ja` を設定すると選べる。
 Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから、最後のコマンドの `uv` 以降を実行する。
 
 自分のプロジェクトで使うには、`uv tool install pipeline-ue-import-validator` で入れる。
@@ -53,7 +53,6 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 
 ## Unreal Engineの中での動き
 
-エディターの中で動く部分は、次のように動くように作ってある。どれも、本物のエンジンではまだ検証していない。
 働くのは、プラグインを入れ、このツールのパイプラインをInterchangeの全てのパイプラインの並びで最後に置いたときだけ。
 
 - **作成前:** 三角形の数の超過や、名前の使えない文字のように、作成前に確かめられるエラーがある元ファイルからは、アセットを作らない。
@@ -65,19 +64,23 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 - **自己診断:** `diagnose()` が、検査が働くためにプロジェクトに足りないものを並べる。
 
 結果は、出力ログと `Saved/PipelineReports/ue-import-validator/` に出す。
-エディターの通知とメッセージログには、まだ対応していない。
+取り込みに失敗すると、エディター自身が通知を出す。理由は出力ログに出る。メッセージログには出ない。
 
-### 導入（案）
+### 導入
 
-UE 5.4以上が要る。この手順は、UE 5.5の文書とUE 5.1のソースから書いた。**本物のエディターでは、まだ誰も試していない。**
+UE 5.4以上が要る。この手順は、日本語表示のUE 5.5.4で試した。
 
 1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開し、エディターを起動する。
-3. *Interchange Python Pipeline* のアセットを作り、Pythonのクラスに `ImportValidatorPipeline` を選ぶ。
-4. プロジェクト設定のInterchangeで、コンテンツ用とレベル用の全ての並びの最後に、そのアセットを足す。
-5. エンジンがFBXの取り込みにInterchangeを使わない場合は、`Config/DefaultEngine.ini` の `[SystemSettings]` に
-   `Interchange.FeatureFlags.Import.FBX=1` を足す。UE 5.1では、既定で使わない。
-6. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。それ以外の行には、直し方が出る。
+3. コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
+   クラスに `ImportValidatorPipeline` を選び、できたアセットを保存する。
+4. プロジェクト設定の「エンジン > 交換」（英語では *Interchange*）で、全ての並びの最後に、そのアセットを足す。
+   *Import Content* と *Import Into Level* のどのスタックにも `Pipelines` の並びがあり、`Per Translator Pipelines` の
+   項目ごとにもう1つずつある。UE 5.5.4では、合わせて11個になる。
+5. 同じ画面の「デフォルトとして設定」を押す。押さないと、変更は自分の分にしか保存されず、自己診断からも見えない。
+6. エンジンがFBXの取り込みにInterchangeを使わない場合は、`Config/DefaultEngine.ini` の `[SystemSettings]` に
+   `Interchange.FeatureFlags.Import.FBX=1` を足す。UE 5.5.4では既定で使い、UE 5.1では使わない。
+7. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。それ以外の行には、直し方が出る。
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose

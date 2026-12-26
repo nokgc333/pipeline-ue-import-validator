@@ -1,4 +1,4 @@
-"""Connect the checks when the editor starts. Not verified in a real engine yet."""
+"""Connect the checks when the editor starts. Tried in UE 5.5.4 only."""
 
 import unreal
 

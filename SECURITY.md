@@ -23,7 +23,7 @@ new release, and you may be credited in the release notes if you wish.
 by disabling the plugin, by changing the pipeline stacks, or by raising a limit. Files that never pass through an
 editor are not checked. Do not use it as an access control.
 
-The part that runs inside Unreal Engine has not been verified in a real engine yet.
+The part that runs inside Unreal Engine has been tried in UE 5.5.4 only.
 
 ## Scope
 

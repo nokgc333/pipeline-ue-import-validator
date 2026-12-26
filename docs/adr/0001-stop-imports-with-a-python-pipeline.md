@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Not verified in a real engine; if it cannot stop an import there, this decision must be made again.
+Accepted. It stops imports in [UE 5.5.4](../ue-check.md); other versions are not verified.
 
 ## Context
 
