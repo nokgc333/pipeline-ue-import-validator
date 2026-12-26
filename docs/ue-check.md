@@ -32,6 +32,9 @@ not through the import dialog. The test files are cubes and a sphere made for th
 | TC-111 | Switching the tool off restores imports; it adds at most 200 ms for each file | Passed | All files were imported with the switch. The good FBX file took 43 ms with the tool and 31 ms without it |
 | TC-112 | Assigned names keep the references | Passed | `crate.fbx` became `SM_crate`, which used the new `M_crate_mat0` |
 
+The installation steps were done by hand for 1 of the 11 pipeline lists. A script filled all of them in the project of
+the other tests.
+
 ## Differences from what was expected
 
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.

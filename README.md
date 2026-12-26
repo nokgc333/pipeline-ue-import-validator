@@ -68,7 +68,11 @@ The editor itself shows a notification when an import fails. The reason is in th
 
 ### Installation
 
-The plugin needs UE 5.4 or later. These steps were tried in UE 5.5.4, in a Japanese editor.
+The plugin needs UE 5.4 or later. These steps were tried in UE 5.5.4: the asset, one of the lists and *Set as Default*
+by hand in a Japanese editor, and all lists with the self-diagnosis in a project that a script had set up.
+
+**With release 0.3.0, the self-diagnosis reports a problem with glTF files in UE 5.5 that no setting can solve**, and the
+editor part may show English messages in a Japanese editor. Both are fixed for the next release.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.

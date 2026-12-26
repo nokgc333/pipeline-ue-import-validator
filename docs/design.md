@@ -37,7 +37,7 @@ with `pipeline-init` 1.0.1. This does not establish Unreal integration compatibi
 ## Context
 
 Technical artists manage limits and approved exceptions in project configuration.
-Artists receive feedback through standard editor notifications and the message log.
+Artists see the editor's own notification of a failed import, and the reason in the Output Log.
 Rules share the existing `pipeline-init` configuration rather than a separate rule file.
 Python 3.11+ is required; the only runtime dependency is `pipeline-init>=1.0.1,<2`.
 Core and CLI targets are Windows 11, macOS 14+, and Ubuntu 22.04+. Python Editor Script Plugin, Interchange, and Data Validation must be enabled.
@@ -229,7 +229,8 @@ Unknown keys remain errors even with a newer minor. UIV-X002 severity comes from
 Use `pipeline-report` version `"1.0"` unchanged; add no fields. Set `tool` to `pipeline-ue-import-validator` and `baselined` to `false`.
 Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source location, measurements, and limits in `message` and `suggestion`.
 JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
-FR-011: show one notification per import, the first three findings and total, plus the message log.
+FR-011 also asks for one notification per import with the first three findings and the total, and for the message log.
+Neither exists yet: UE 5.5.4 offers Python no function for them, but shows its own notification of a failed import.
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
 Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
