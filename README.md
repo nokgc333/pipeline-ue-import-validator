@@ -177,6 +177,9 @@ meshes their own limit.
 Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error, 6
 `check-assets` could not check an asset or `setup` did not work. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
+From 1.0.0 on, settings, results, commands and exit codes stay compatible for all 1.x releases. The
+[design](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md#interface-stability-1x) lists what is covered. Releases in 0.x may still change them.
+
 ## Planned
 
 - Checks with UE 5.4, Windows, Perforce and production assets.
