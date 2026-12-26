@@ -230,8 +230,8 @@ Unknown keys remain errors even with a newer minor. UIV-X002 severity comes from
 Use `pipeline-report` version `"1.0"` unchanged; add no fields. Set `tool` to `pipeline-ue-import-validator` and `baselined` to `false`.
 Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source location, measurements, and limits in `message` and `suggestion`.
 JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
-FR-011 also asks for one notification per import with the first three findings and the total, and for the message log.
-Neither exists yet: UE 5.5.4 offers Python no function for them, but shows its own notification of a failed import.
+The reason of a stopped import goes to the Output Log and the report, not to a notification or the message log:
+no suitable function for Python was found in UE 5.5.4, which shows its own notification of a failed import.
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
 Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
@@ -305,7 +305,7 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 - leaves values that depend on the source file unknown when one import has several source files;
 - refuses a `pipeline.toml` outside the Unreal project folder, because asset paths would not match its patterns;
 - says so when a node cannot be disabled, instead of claiming that the import was stopped;
-- writes to the Output Log and the report. The editor notification of FR-011 is not implemented yet.
+- writes to the Output Log and the report. It shows no notification with the reason, as IF-003 says.
 
 After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/startup.py`):
 
@@ -388,12 +388,11 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 - **0.1.0:** TC-001–TC-014, TC-016–TC-020, TC-028–TC-032, TC-035 pass; facts work without UE.
   TC-010 covers only the limit here: counting slots from engine data needs the adapter and is tested in 0.2.0.
 - **0.2.0:** TC-001–TC-036 pass and all required quality checks pass, against a fake engine.
-  The editor notification and message log of FR-011 and the plugin folder are not part of it. No function for them that
-  Python can call was found in the references; look again on a real engine.
+  The plugin folder is not part of it.
 - **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
   the README opening explicitly states UE 5.4+ is unverified.
 - **0.4.0:** first trial in a real engine, with its fixes, and `check-assets`.
-- **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version; freeze IF-002, IF-003, and CLI.
+- **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version, with Git by means of the hook (TC-106); freeze IF-002, IF-003, and CLI.
 
 ## Open questions to settle on a real engine
 
