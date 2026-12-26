@@ -63,7 +63,7 @@ def on_asset_post_import(_factory: Any, asset: Any) -> None:
 
 @unreal.uclass()
 class ImportedAssetValidator(unreal.EditorValidatorBase):
-    """Fail Data Validation for violations; the editor runs it after saving, but not before a commit with Git."""
+    """Fail Data Validation for violations: after saving, but not before a commit with Git."""
 
     @unreal.ufunction(override=True)
     def k2_can_validate_asset(self, asset: Any) -> bool:
