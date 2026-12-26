@@ -16,8 +16,8 @@ not through the import dialog. The test files are cubes and a sphere made for th
 ## Results
 
 All 12 passed, 1 of them only with a Git hook. After these checks, the maintainer changed what two of them ask for to
-what the engine allows: with Git, TC-106 needs the hook, and TC-109 no longer asks for the reason of a stopped import in
-a notification or the message log.
+what was possible in this engine: with Git, TC-106 needs the hook, and TC-109 no longer asks for the
+reason of a stopped import in a notification or the message log.
 
 | Test | What must happen | Result | What was seen |
 | --- | --- | --- | --- |
@@ -49,5 +49,7 @@ the other tests.
 - The engine's own command `-run=DataValidation` validates before it loads the Python part of any plugin. It ends with
   success although assets have errors, so it is no gate for this tool. A Python script that starts the same validation
   with `-run=pythonscript` ended with 1 for the mesh of 0.1 cm and with 0 for a good one.
+- No Python function was found that writes to the message log or shows a notification of an event. A search of all
+  names in the module `unreal` found only dialogs, the progress of editor utility tasks, and notifications of phones.
 - The project settings are saved only for the current user until *Set as Default* is clicked.
 - UE 5.5.4 has 11 pipeline lists, because some file formats have their own. Each one needs the pipeline of this tool.

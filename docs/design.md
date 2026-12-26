@@ -231,7 +231,7 @@ Use `pipeline-report` version `"1.0"` unchanged; add no fields. Set `tool` to `p
 Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source location, measurements, and limits in `message` and `suggestion`.
 JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
 The reason of a stopped import goes to the Output Log and the report, not to a notification or the message log:
-UE 5.5.4 offers Python no function for them, but shows its own notification of a failed import.
+no suitable function for Python was found in UE 5.5.4, which shows its own notification of a failed import.
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
 Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
@@ -305,7 +305,7 @@ Before creation, the gate (`unreal_adapter/pipeline.py`):
 - leaves values that depend on the source file unknown when one import has several source files;
 - refuses a `pipeline.toml` outside the Unreal project folder, because asset paths would not match its patterns;
 - says so when a node cannot be disabled, instead of claiming that the import was stopped;
-- writes to the Output Log and the report. A notification with the reason is not possible, as IF-003 says.
+- writes to the Output Log and the report. It shows no notification with the reason, as IF-003 says.
 
 After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/startup.py`):
 

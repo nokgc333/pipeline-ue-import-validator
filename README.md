@@ -66,8 +66,9 @@ It works only with the plugin, and only after you make its pipeline the last one
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
-The editor itself shows a notification when an import fails, but without the reason, because UE 5.5.4 offers Python no
-function for that. The reason is in the Output Log. Errors found on save are also in the message log.
+The editor itself shows a notification when an import fails, but without the reason, because no
+suitable function for Python was found in UE 5.5.4. The reason is in the Output Log. Errors found on save are also in
+the message log.
 
 ### Installation
 
