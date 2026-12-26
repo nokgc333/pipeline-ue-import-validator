@@ -89,6 +89,7 @@ ENGINE_CALLS = {
     "convert_relative_path_to_full",
     "create_asset_data",
     "load_asset",
+    "load_module",  # an engine module, not an asset
     "log",
     "log_error",
     "log_warning",

@@ -130,6 +130,17 @@ def test_violations_are_reported_and_fail_validation(
     assert [(item["rule_id"], item["path"]) for item in data["findings"]] == [(rule, path)]
 
 
+def test_meshes_are_measured_without_the_full_editor(validate: Any, engine: Engine) -> None:
+    """A commandlet has no static mesh subsystem until the module is loaded (seen in UE 5.5.4)."""
+    module, _ = engine
+    subsystem = module.subsystems.pop(fake.StaticMeshEditorSubsystem)
+    loaded = {"StaticMeshEditor": subsystem}
+    module.__dict__["load_module"] = lambda name: module.subsystems.update(
+        {fake.StaticMeshEditorSubsystem: loaded[name]}
+    )
+    assert validate(static_mesh()) == (VALID, [])
+
+
 def test_warnings_do_not_fail_validation(imported: Any, validate: Any) -> None:
     asset = texture("1000x512")
     log = imported(asset)

@@ -146,6 +146,18 @@ def test_files_that_bypass_interchange(diagnose: Diagnose, engine: Engine, name:
     assert "not stopped before creation" in problem and problem.endswith(f"Import.{name}")
 
 
+def test_ue_5_5_has_no_switch_for_gltf(diagnose: Diagnose, engine: Engine) -> None:
+    register()
+    variables = engine[0].__dict__["variables"]
+    variables["Interchange.FeatureFlags.Import.GLTF"] = None
+    assert diagnose()[0] is True
+    variables["Interchange.FeatureFlags.Import.FBX"] = None  # no known version lacks this one
+    result, lines = diagnose()
+    assert result is False and problems(lines)[0].endswith(
+        "on: Interchange.FeatureFlags.Import.FBX"
+    )
+
+
 def test_settings_problems(diagnose: Diagnose, project: Path) -> None:
     register()
     toml = project / "pipeline.toml"

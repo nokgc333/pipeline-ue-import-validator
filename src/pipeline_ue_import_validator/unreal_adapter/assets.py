@@ -64,8 +64,17 @@ def _geometry_size(mesh: Any) -> tuple[float, float, float]:
     )
 
 
-def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
+def _static_mesh_tools() -> Any:
+    """Return the engine's subsystem; a commandlet has none until its module is loaded."""
     tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    if tools is None:
+        unreal.load_module("StaticMeshEditor")
+        tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    return tools
+
+
+def _measure_static_mesh(mesh: Any) -> dict[str, Any]:
+    tools = _static_mesh_tools()
     shapes = (tools.get_simple_collision_count(mesh), tools.get_convex_collision_count(mesh))
     # With Nanite, the ordinary triangle count belongs to the reduced fallback mesh.
     nanite = bool(tools.get_nanite_settings(mesh).enabled)

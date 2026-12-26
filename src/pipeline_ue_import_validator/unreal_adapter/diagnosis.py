@@ -24,9 +24,8 @@ _SETTINGS = {
     "contentimportsettings": "Import Content",
     "sceneimportsettings": "Import Into Level",
 }
-_VARIABLES = [
-    f"Interchange.FeatureFlags.Import.{n}" for n in ("Enable", "FBX", "GLTF", "OBJ", "PNG", "TGA")
-]
+_SWITCH = "Interchange.FeatureFlags.Import."
+_SWITCHES = ("Enable", "FBX", "GLTF", "OBJ", "PNG", "TGA")
 _REGISTER = "pipeline_ue_import_validator.unreal_adapter.startup.register()"
 Line = tuple[str, str]
 
@@ -107,8 +106,12 @@ def _is_validator(path: str) -> bool:
 
 def _routes() -> Iterator[Line]:
     """Find files that the engine imports without Interchange."""
-    read = unreal.SystemLibrary.get_console_variable_bool_value
-    if off := [name for name in _VARIABLES if not read(name)]:
+    library = unreal.SystemLibrary
+    switches = [f"{_SWITCH}{name}" for name in _SWITCHES]
+    # UE 5.5 has no switch for glTF and always uses Interchange; the text of a missing one is empty.
+    if not library.get_console_variable_string_value(f"{_SWITCH}GLTF"):
+        switches = [name for name in switches if not name.endswith("GLTF")]
+    if off := [name for name in switches if not library.get_console_variable_bool_value(name)]:
         yield "bypass", ", ".join(off)
 
 

@@ -338,8 +338,8 @@ Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
 - requires this tool as the last pipeline of every stack, for content and for levels, because any stack can be chosen.
   The same holds for the separate lists that newer versions keep for single translators;
 - treats settings that it cannot parse completely, and pipelines that it cannot load, as unprotected;
-- reports the switches `Interchange.FeatureFlags.Import.*` that are off for everything, FBX, glTF, OBJ, PNG or TGA. Confirm
-  on a real engine that these names still exist, because a missing one also reads as off.
+- reports the switches `Interchange.FeatureFlags.Import.*` that are off for everything, FBX, glTF, OBJ, PNG or TGA. A
+  missing switch also reads as off. Only glTF may be missing: UE 5.5.4 has no switch for it and stops such a file.
 
 A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
 was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
