@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from types import MappingProxyType
-from typing import Literal, NoReturn, cast
+from typing import Any, Literal, NoReturn, TypeGuard, cast
 
 from pipeline_init import Project
 from pipeline_init.config.project import ConfigWarning
@@ -105,6 +105,22 @@ class Settings:
 def limit_key(kind: AssetKind, name: str) -> str:
     """Return the key that sets a limit in pipeline.toml."""
     return next(key for key, target in _FIELDS[kind].items() if target == name)
+
+
+def is_integer(value: object) -> TypeGuard[int]:
+    """Accept an integer up to MAX_INTEGER of either sign, but no boolean."""
+    return type(value) is int and abs(value) <= MAX_INTEGER
+
+
+def is_number(value: object) -> TypeGuard[int | float]:
+    """Accept such an integer or a finite float of either sign."""
+    return is_integer(value) or (isinstance(value, float) and math.isfinite(value))
+
+
+def sizes_conflict(limits: Mapping[str, Any]) -> bool:
+    """Return whether the minimum size is above the maximum; a missing one cannot conflict."""
+    low, high = limits.get("min_size_cm"), limits.get("max_size_cm")
+    return low is not None and high is not None and bool(low > high)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -227,28 +243,15 @@ class Reader:
                     valid = type(value) is bool
                     expected = "expected a boolean"
                 elif name in _SIZES:
-                    valid = (
-                        isinstance(value, (int, float))
-                        and not isinstance(value, bool)
-                        and value >= 0
-                        and (
-                            math.isfinite(value)
-                            if isinstance(value, float)
-                            else value <= MAX_INTEGER
-                        )
-                    )
+                    valid = is_number(value) and value >= 0
                     expected = "expected a finite non-negative number (integers up to 2**63-1)"
                 else:
-                    valid = type(value) is int and 0 <= value <= MAX_INTEGER
+                    valid = is_integer(value) and value >= 0
                     expected = "expected an integer from 0 to 2**63-1"
                 if not valid:
                     self.fail(f"{location}.{name}", expected)
                 limits[target] = cast(int | float | bool, value)
-            if (
-                "min_size_cm" in limits
-                and "max_size_cm" in limits
-                and limits["min_size_cm"] > limits["max_size_cm"]
-            ):
+            if sizes_conflict(limits):
                 self.fail(f"{location}.min_size_cm", "expected min_size_cm <= max_size_cm")
             result[AssetKind(kind)] = MappingProxyType(limits)
         return MappingProxyType(result)

@@ -13,7 +13,7 @@ added_validators: list[ImportedAssetValidator] = []
 def register() -> None:
     """Add the checks after an import and in Data Validation; calling it again is harmless.
 
-    The pipeline that stops imports must be added in the project settings by hand.
+    The pipeline that stops imports is not added here: the command ``setup`` does that.
     """
     if disabled(message_language()):
         return

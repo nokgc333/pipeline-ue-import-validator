@@ -26,7 +26,8 @@ files that do not pass through Interchange.
 
 - Good: no build for each engine version, and the logic can be tested without the engine.
 - Good: a rejected file leaves no asset behind, and nothing ever has to be deleted.
-- Bad: a technical artist has to add the pipeline to every stack. The self-diagnosis reports a missing one.
+- Bad: a technical artist has to add the pipeline to every stack, by hand or with `setup --write`. The self-diagnosis
+  reports a missing one.
 - Bad: sizes, LODs and collisions are known only after creation, so they cannot stop an import.
 - Bad: a reimport uses the pipelines stored in the asset, so older assets bypass this step.
 

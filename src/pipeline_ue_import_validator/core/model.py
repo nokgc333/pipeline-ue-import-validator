@@ -61,8 +61,8 @@ class Limits:
     """Hold resolved limits; None means unconfigured.
 
     nanite_max_triangles replaces max_triangles for meshes with Nanite.
-    max_texture_size limits the longest edge in pixels. Validation of configured
-    values belongs to the later configuration layer.
+    max_texture_size limits the longest edge in pixels. The values are not validated
+    here; the configuration layer does that before it creates limits.
     """
 
     min_size_cm: float | None = None

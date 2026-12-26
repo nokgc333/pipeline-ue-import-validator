@@ -80,7 +80,6 @@ which was stopped.
 - No Python function was found that tells the size of a texture that comes with an FBX or glTF file before it is
   created.
 - A reimport with fewer LODs kept the old third LOD. The engine did the same without this tool.
-
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.
 - A commandlet has no `StaticMeshEditorSubsystem` until the module `StaticMeshEditor` is loaded. Fixed.
 - An editor that the launcher starts on a Mac has no `LANG`, so its messages were in English. Fixed.

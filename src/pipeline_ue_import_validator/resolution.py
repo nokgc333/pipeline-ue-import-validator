@@ -8,7 +8,7 @@ from typing import Any
 from pipeline_init import Project
 
 from .core.model import AssetKind, Finding, Limits, Severity, Verdict
-from .settings import BASE, Settings, SettingsError
+from .settings import BASE, Settings, SettingsError, sizes_conflict
 
 _MAX_PATH = 4096
 
@@ -67,8 +67,7 @@ def resolve_limits(settings: Settings, kind: AssetKind, path: str) -> Limits:
         if not changes or not matches(override.path, path):
             continue
         values.update(changes)
-        low, high = values.get("min_size_cm"), values.get("max_size_cm")
-        if low is None or high is None or low <= high:
+        if not sizes_conflict(values):
             conflict = ""
         elif not conflict:
             key = "min_size_cm" if "min_size_cm" in changes else "max_size_cm"
@@ -86,9 +85,7 @@ def size_conflicts(settings: Settings) -> Iterator[str]:
     """
     for index, override in enumerate(settings.overrides):
         for kind, changes in override.limits.items():
-            values = {**settings.limits.get(kind, {}), **changes}
-            low, high = values.get("min_size_cm"), values.get("max_size_cm")
-            if low is not None and high is not None and low > high:
+            if sizes_conflict({**settings.limits.get(kind, {}), **changes}):
                 yield f"{BASE}.overrides[{index}].{kind}"
 
 
