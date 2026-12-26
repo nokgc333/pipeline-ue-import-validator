@@ -11,7 +11,7 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 
 ## Status
 
-0.5.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
+1.0.0 is the first stable release. The checks, settings, messages and the command line work without Unreal Engine.
 The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must stop submissions, as described in
 *Before a commit* below. Perforce, UE 5.4, later versions and Windows have not been tried.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
@@ -76,8 +76,7 @@ the message log.
 The plugin needs UE 5.4 or later. The command `setup` was tried in UE 5.5.4 on a Mac, and so were the steps by hand:
 the asset, one of the lists and *Set as Default* in a Japanese editor.
 
-Use release 0.5.0 or later. Earlier ones have no `setup`, and in UE 5.5 the self-diagnosis of 0.3.0 reports a problem
-that no setting can solve.
+Use release 1.0.0 or later. Earlier ones log a false error whenever the import dialog opens.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
@@ -131,8 +130,8 @@ This command starts the engine without a window, checks the asset files that are
 pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
 ```
 
-It needs the plugin in the project and the command from `uv tool install pipeline-ue-import-validator`, both in release
-0.4.0 or later. To run it before each commit, copy
+It needs the plugin in the project and the command from `uv tool install pipeline-ue-import-validator`, both in the
+same release. To run it before each commit, copy
 [examples/pre-commit](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/pre-commit) to `.git/hooks/` and set its paths. For CI, name the files instead of `--staged`.
 
 - An asset that cannot be checked also stops the commit, for example when the engine does not start.
@@ -177,8 +176,8 @@ meshes their own limit.
 Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error, 6
 `check-assets` could not check an asset or `setup` did not work. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
-From 1.0.0 on, settings, results, commands and exit codes stay compatible for all 1.x releases. The
-[design](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md#interface-stability-1x) lists what is covered. Releases in 0.x may still change them.
+Settings, results, commands and exit codes stay compatible for all 1.x releases. The
+[design](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md#interface-stability-1x) lists what is covered.
 
 ## Planned
 

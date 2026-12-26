@@ -11,7 +11,7 @@ Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、
 
 ## 状態
 
-0.5.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
+1.0.0は最初の安定版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
 エディターの中で動く部分は、UE 5.5.4で取り込みを止められる。Gitでは、提出を止めるのにフックが要る
 （下の「コミットの前の検査」）。Perforce、UE 5.4、5.5より新しい版、Windowsは、まだ試していない。
 エンジンのソースや文書で読んだだけの事柄は、[設計書](docs/design.md)に一覧がある。
@@ -75,7 +75,7 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した。手で設定する手順も同じ版で試し、アセットの作成、
 並びの1つへの追加、「デフォルトとして設定」を、日本語表示のエディターで行った。
 
-0.5.0以上を使う。それより前の版には `setup` が無い。0.3.0の自己診断は、UE 5.5では、どの設定でも直せない問題を報告する。
+1.0.0以上を使う。それより前の版は、取り込みの画面を開くたびに、誤ったエラーをログに出す。
 
 1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開する。
@@ -127,7 +127,7 @@ diagnose()
 pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
 ```
 
-プロジェクトのプラグインと、`uv tool install pipeline-ue-import-validator` で入るコマンドが要る。どちらも0.4.0以上。
+プロジェクトのプラグインと、`uv tool install pipeline-ue-import-validator` で入るコマンドが要る。どちらも同じ版。
 コミットのたびに動かすには、
 [examples/pre-commit](examples/pre-commit) を `.git/hooks/` に写し、中のパスを書き換える。CIでは、`--staged` の代わりにファイルを指定する。
 
@@ -172,8 +172,7 @@ max_size = 4096
 終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー、6 `check-assets` で検査できなかったアセットがあるか、`setup` がうまくいかなかった。
 警告・判定できない規則・検査していないアセットは、表示したうえで0で終わる。
 
-1.0.0からは、設定・結果・コマンド・終了コードの互換を、1.xの間ずっと保つ。対象は[設計書](docs/design.md#interface-stability-1x)（英語）に一覧がある。
-0.xの間は、まだ変わることがある。
+設定・結果・コマンド・終了コードの互換を、1.xの間ずっと保つ。対象は[設計書](docs/design.md#interface-stability-1x)（英語）に一覧がある。
 
 ## 予定
 
