@@ -66,8 +66,8 @@ It works only with the plugin, and only after you make its pipeline the last one
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
-The editor itself shows a notification when an import fails. The reason is in the Output Log.
-Errors found on save are also in the message log.
+The editor itself shows a notification when an import fails, but without the reason, because UE 5.5.4 offers Python no
+function for that. The reason is in the Output Log. Errors found on save are also in the message log.
 
 ### Installation
 
@@ -156,7 +156,7 @@ asset could not be checked by `check-assets`. Warnings, undecided rules and asse
 ## Planned
 
 - Checks with UE 5.4, Windows, Perforce and production assets.
-- Editor notifications and the message log.
+- A command that does the installation steps in the editor.
 
 ## Design
 

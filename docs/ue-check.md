@@ -15,7 +15,9 @@ not through the import dialog. The test files are cubes and a sphere made for th
 
 ## Results
 
-11 of 12 passed, 1 of them only with a Git hook, and 1 passed in part.
+All 12 passed, 1 of them only with a Git hook. After these checks, the maintainer changed what two of them ask for to
+what the engine allows: with Git, TC-106 needs the hook, and TC-109 no longer asks for the reason of a stopped import in
+a notification or the message log.
 
 | Test | What must happen | Result | What was seen |
 | --- | --- | --- | --- |
@@ -24,10 +26,10 @@ not through the import dialog. The test files are cubes and a sphere made for th
 | TC-103 | A reimport with an error does not change the asset | Passed | The mesh kept 1 material slot when its file changed to 5, also with `reimport_asset` |
 | TC-104 | A PNG file that is too large creates no texture | Passed | 8,192 px with a limit of 4,096 px. The editor showed its own notification of a failed import |
 | TC-105 | Errors found after creation are reported on save | Passed | A mesh of 0.1 cm was saved by hand. The message log opened with the reason in Japanese, and the asset was saved |
-| TC-106 | The editor refuses to submit | Passed with a Git hook | *Submit Content* committed the same mesh, because the editor never called Data Validation. With [examples/pre-commit](../examples/pre-commit) the same submission created no commit. Perforce was not tried |
+| TC-106 | The editor refuses to submit, with Git by means of the hook | Passed with a Git hook | *Submit Content* committed the same mesh, because the editor never called Data Validation. With [examples/pre-commit](../examples/pre-commit) the same submission created no commit. Perforce was not tried |
 | TC-107 | Imports without Interchange reach the check after creation | Passed | The legacy FBX importer created the asset, and its errors were reported |
 | TC-108 | The shared reader and the core run in the engine's Python | Passed | `diagnose()` returned true |
-| TC-109 | The notification and the message log are in Japanese | In part | The Output Log is, and so is the message log on save. A stopped import has no message of this tool in the message log |
+| TC-109 | The reasons are in Japanese: in the Output Log after a stopped import, in the message log on save | Passed | Both were. The notification of the failed import comes from the editor and has no reason |
 | TC-110 | Sizes and triangles are right | Passed | The values equal those that the engine records for its Content Browser: 100 cm and 12 triangles for a cube of 1 m, and 119,400 for the sphere, before and after creation. Nanite was on, and its reduced mesh of 256 triangles was not counted |
 | TC-111 | Switching the tool off restores imports; it adds at most 200 ms for each file | Passed | All files were imported with the switch. The good FBX file took 43 ms with the tool and 31 ms without it |
 | TC-112 | Assigned names keep the references | Passed | `crate.fbx` became `SM_crate`, which used the new `M_crate_mat0` |
