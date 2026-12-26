@@ -27,8 +27,8 @@ The list below came from UE 5.1 source and documentation, before that trial.
 - UE 5.1 source exposes Python pre-creation hooks and skips disabled factory nodes.
 - Documentation labeled 5.8 describes hooks and mesh facts; names differ from 5.1.
 - UE 5.1 source runs on-save validation **after the save**. It does not block saves.
-  The tool therefore reports on save and rejects editor submission instead of blocking saves.
-- UE 5.1 source invokes pre-submit validation. UE 5.5.4 does so only for changelists, so a commit with Git is not rejected;
+  The tool therefore reports on save and is meant to reject editor submission instead of blocking saves.
+- UE 5.1 source invokes pre-submit validation. UE 5.5.4 did not for a commit with Git, so nothing rejected it;
   this does not meet FR-009. Perforce remains unverified.
 - Documentation labeled 5.9 lists Python 3.11.8. UE 5.5.4 has the same version.
 
@@ -131,7 +131,7 @@ A facts file for `check-facts` therefore needs `nanite` for a mesh with fewer LO
   A rejected reimport must leave the existing asset unchanged.
 - **FR-009 / RULE-002:** post-import checks must neither delete nor change assets.
   They also cover routes outside Interchange. Data Validation must remeasure, not cache verdicts.
-  It reports on save and returns failure for editor submission. External submissions are outside this gate.
+  It reports on save and returns failure when the editor validates a submission, which it does not do with Git. External submissions are outside this gate.
 - **FR-014:** with a naming table, `new_asset = "assign"` is the default; `"check"` only checks.
   Before naming checks: retain a name already starting with the correct prefix;
   otherwise, use the prefix plus ruleset-parsed `asset` if exactly one asset of that type exists;
@@ -297,7 +297,7 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
 - `on_asset_post_import` also covers Interchange imports and reimports (UE 5.1 `ImportSubsystem.cpp`). It receives no
   asset after a failed import;
 - outside Interchange, some assets do not send it: reimports, and with the old FBX importer every mesh but the first
-  and the materials (UE 5.1 `FbxFactory.cpp`). Data Validation finds their violations on save and submission;
+  and the materials (UE 5.1 `FbxFactory.cpp`). Data Validation finds their violations on save;
 - measures LOD0 triangles, LODs, simple collision shapes, material slots and the bounding box. Texture sizes and
   skeletal mesh triangles come from the asset registry tags `Dimensions` (source size) and `Triangles`.
   Bounds extensions are not part of the size;

@@ -40,8 +40,9 @@ the other tests.
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.
 - A commandlet has no `StaticMeshEditorSubsystem` until the module `StaticMeshEditor` is loaded. Fixed.
 - An editor that the launcher starts on a Mac has no `LANG`, so its messages were in English. Fixed.
-- With Git, the editor has no changelists, and it validates only changelists before a submission. Errors found after
-  creation therefore do not stop a commit. Not fixed.
+- The editor did not validate the submission with Git. Its check before a submission takes a changelist of the revision
+  control, and with Git the editor showed none. Errors found after creation therefore do not stop a commit. Not fixed:
+  the message "it cannot be submitted like this" is wrong for such a project.
 - The engine's own command `-run=DataValidation` validates before it loads the Python part of any plugin. It ends with
   success although assets have errors, so it is no gate for this tool. A Python script that starts the same validation
   with `-run=pythonscript` ended with 1 for the mesh of 0.1 cm and with 0 for a good one.
