@@ -363,6 +363,12 @@ class SystemLibrary:
         return "5.5.4-40574608+++UE5+Release-5.5"
 
 
+class InternationalizationLibrary:
+    @staticmethod
+    def get_current_language() -> str:
+        return "en"
+
+
 def _same(*_: Any, **__: Any) -> Callable[[Any], Any]:
     return lambda target: target
 

@@ -4,16 +4,22 @@ The engine does not offer the Interchange project settings to Python, so the pip
 read from the project's ``DefaultEngine.ini``. Whatever cannot be confirmed counts as a problem.
 """
 
-import os
 import platform
 from collections.abc import Iterator
 from typing import Any
 
 import unreal
 
-from ..messages import notice, printable, resolve_language
+from ..messages import notice, printable
 from ..unreal_ini import pipeline_stacks, read_settings
-from .host import disabled, engine_version, load_project_configuration, problem_line, project_folder
+from .host import (
+    disabled,
+    engine_version,
+    load_project_configuration,
+    message_language,
+    problem_line,
+    project_folder,
+)
 
 _PLUGIN_CLASSES = {
     "Interchange": "InterchangeStaticMeshFactoryNode",
@@ -32,7 +38,7 @@ Line = tuple[str, str]
 
 def diagnose() -> bool:
     """Log one line for each condition and return whether all of them are met."""
-    language = resolve_language(os.environ)
+    language = message_language()
     complete = not disabled(language)
     for check in (_versions, _plugins, _settings, _gate, _routes, _hooks):
         try:

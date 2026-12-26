@@ -1,12 +1,9 @@
 """Connect the checks when the editor starts. Not verified in a real engine yet."""
 
-import os
-
 import unreal
 
-from ..messages import resolve_language
 from . import pipeline  # noqa: F401  (the engine must know the class of the pipeline)
-from .host import disabled
+from .host import disabled, message_language
 from .validator import ImportedAssetValidator, on_asset_post_import
 
 # The engine cannot list its validators, so the self-diagnosis looks here.
@@ -18,7 +15,7 @@ def register() -> None:
 
     The pipeline that stops imports must be added in the project settings by hand.
     """
-    if disabled(resolve_language(os.environ)):
+    if disabled(message_language()):
         return
     imports = unreal.get_editor_subsystem(unreal.ImportSubsystem)
     imports.on_asset_post_import.add_callable_unique(on_asset_post_import)

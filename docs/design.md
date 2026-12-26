@@ -234,7 +234,8 @@ FR-011: show one notification per import, the first three findings and total, pl
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
 Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
-Without `PIPELINE_INIT_LANG`, choose the language as pipeline-init does: `LC_ALL`, `LC_MESSAGES`, `LANG`, then the Windows display language.
+Without `PIPELINE_INIT_LANG`, the editor part uses the language of the editor, because the launcher starts it without
+`LANG` on a Mac. The command line chooses as pipeline-init does: `LC_ALL`, `LC_MESSAGES`, `LANG`, then the Windows display language.
 Write only under `Saved/PipelineReports/ue-import-validator/`; retain the newest 100 reports.
 Use UTC timestamps and sequence numbers to avoid overwriting simultaneous reports.
 Name files `YYYYMMDDTHHMMSSZ-NNNN.json`. Remove only regular files with such names, never the new one.

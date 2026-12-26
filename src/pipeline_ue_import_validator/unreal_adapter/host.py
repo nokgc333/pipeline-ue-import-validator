@@ -12,12 +12,26 @@ from pipeline_init.errors import PipelineInitError
 
 from ..core.model import AssetFacts, Severity, Verdict
 from ..evaluation import Configuration, load_configuration
-from ..messages import Language, format_line, notice, printable
+from ..messages import Language, format_line, notice, printable, resolve_language
 from ..report import build_report, write_report
 from ..settings import SettingsError
 
 DISABLE_VARIABLE = "PIPELINE_UE_IMPORT_VALIDATOR_DISABLE"
 Results = Sequence[tuple[AssetFacts, Verdict]]
+
+
+def message_language() -> Language:
+    """Return the language of the editor, unless ``PIPELINE_INIT_LANG`` chooses another one.
+
+    The system settings are not enough: the launcher starts the editor without them on a Mac.
+    """
+    if not os.environ.get("PIPELINE_INIT_LANG"):
+        try:
+            editor = str(unreal.InternationalizationLibrary.get_current_language())
+            return resolve_language({"PIPELINE_INIT_LANG": editor})
+        except Exception:  # the language must never decide whether an asset is checked
+            pass
+    return resolve_language(os.environ)
 
 
 def disabled(language: Language) -> bool:
