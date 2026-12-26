@@ -11,7 +11,7 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 
 ## Status
 
-0.4.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
+0.5.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
 The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must stop submissions, as described in
 *Before a commit* below. Perforce, UE 5.4, later versions and Windows have not been tried.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
@@ -75,12 +75,14 @@ the message log.
 The plugin needs UE 5.4 or later. The command `setup` was tried in UE 5.5.4 on a Mac, and so were the steps by hand:
 the asset, one of the lists and *Set as Default* in a Japanese editor.
 
-Use release 0.4.0 or later: in UE 5.5, the self-diagnosis of 0.3.0 reports a problem that no setting can solve.
+Use release 0.5.0 or later. Earlier ones have no `setup`, and in UE 5.5 the self-diagnosis of 0.3.0 reports a problem
+that no setting can solve.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
-2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
-3. Add the settings below to `pipeline.toml`, close the editor, and run the command `setup`:
+2. Unpack it into the `Plugins` folder of the Unreal project.
+3. Install the command in the version of the plugin with `uv tool install pipeline-ue-import-validator==X.Y.Z`. Add the
+   settings below to `pipeline.toml`, close the editor, and run:
 
    ```sh
    pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
@@ -89,7 +91,7 @@ Use release 0.4.0 or later: in UE 5.5, the self-diagnosis of 0.3.0 reports a pro
    It only shows what it would do, although the engine itself may add other settings to `Config/DefaultEngine.ini`, as at
    every start. With `--write`, it creates the pipeline asset, makes it the last pipeline of every
    list in `Config/DefaultEngine.ini`, and runs the self-diagnosis. If that fails, it puts the old settings file back.
-   Then submit both files. The command is not part of release 0.4.0.
+   Then submit both files.
 
 `setup` can run again at any time, for example after somebody has added a list. `setup --remove --write` takes the
 pipeline out of every list, but it deletes no asset. The project gets its own copy of the engine's lists, so later
@@ -97,10 +99,10 @@ changes of the engine to these lists have no effect. The same is true after the 
 
 #### By hand
 
-These steps replace step 3.
+These steps replace the command in step 3. The settings in `pipeline.toml` are still needed.
 
-1. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group, choose
-   `ImportValidatorPipeline` as its class, and save it.
+1. Start the editor. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group,
+   choose `ImportValidatorPipeline` as its class, and save it.
 2. In the project settings, under *Engine > Interchange*, add that asset as the last pipeline of every list. Every stack
    under *Import Content* and *Import Into Level* has the list `Pipelines`, and one more for each entry of
    `Per Translator Pipelines`. UE 5.5.4 has 11 lists in total.

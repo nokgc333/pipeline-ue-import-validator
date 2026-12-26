@@ -11,7 +11,7 @@ Unreal Engineにアセットを取り込む瞬間に1アセットを検査し、
 
 ## 状態
 
-0.4.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
+0.5.0はベータ版。検査・設定・メッセージ・コマンドは、Unreal Engineが無くても動く。
 エディターの中で動く部分は、UE 5.5.4で取り込みを止められる。Gitでは、提出を止めるのにフックが要る
 （下の「コミットの前の検査」）。Perforce、UE 5.4、5.5より新しい版、Windowsは、まだ試していない。
 エンジンのソースや文書で読んだだけの事柄は、[設計書](docs/design.md)に一覧がある。
@@ -74,11 +74,12 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した。手で設定する手順も同じ版で試し、アセットの作成、
 並びの1つへの追加、「デフォルトとして設定」を、日本語表示のエディターで行った。
 
-0.4.0以上を使う。0.3.0の自己診断は、UE 5.5では、どの設定でも直せない問題を報告する。
+0.5.0以上を使う。それより前の版には `setup` が無い。0.3.0の自己診断は、UE 5.5では、どの設定でも直せない問題を報告する。
 
 1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
-2. Unrealのプロジェクトの `Plugins` フォルダに展開し、エディターを起動する。
-3. 下の「設定」を `pipeline.toml` に書き、エディターを閉じてから、`setup` コマンドを実行する。
+2. Unrealのプロジェクトの `Plugins` フォルダに展開する。
+3. `uv tool install pipeline-ue-import-validator==X.Y.Z` で、プラグインと同じ版のコマンドを入れる。
+   下の「設定」を `pipeline.toml` に書き、エディターを閉じてから、次を実行する。
 
    ```sh
    pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
@@ -87,7 +88,7 @@ UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した�
    このままでは、何を変えるかを表示するだけ（エンジン自身が `Config/DefaultEngine.ini` に別の設定を足すことはある。
    これは普段の起動でも起きる）。`--write` を付けると、パイプラインのアセットを作り、
    `Config/DefaultEngine.ini` の全ての並びの最後に置き、自己診断を行う。うまくいかなければ、設定ファイルを元に戻す。
-   終わったら、2つのファイルを提出する。0.4.0には、まだ入っていない。
+   終わったら、2つのファイルを提出する。
 
 `setup` は、並びが増えたときなど、いつでも実行し直せる。`setup --remove --write` は、全ての並びからパイプラインを外す。
 アセットは消さない。エンジンの並びはプロジェクトに写されるので、その後エンジン側で並びが変わっても反映されない。
@@ -95,9 +96,9 @@ UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した�
 
 #### 手で設定する場合
 
-上の3の代わりに、次を行う。
+上の3のコマンドの代わりに、次を行う。`pipeline.toml` の設定は、この場合も要る。
 
-1. コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
+1. エディターを起動する。コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
    クラスに `ImportValidatorPipeline` を選び、できたアセットを保存する。
 2. プロジェクト設定の「エンジン > 交換」（英語では *Interchange*）で、全ての並びの最後に、そのアセットを足す。
    *Import Content* と *Import Into Level* のどのスタックにも `Pipelines` の並びがあり、`Per Translator Pipelines` の
