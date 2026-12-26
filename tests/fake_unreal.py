@@ -50,6 +50,14 @@ class Object:
         return self.values[name]
 
 
+class SettingsText:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def export_text(self) -> str:
+        return self.text
+
+
 class StaticMesh(Object):
     def get_bounding_box(self) -> Box:
         """Return a box that includes the extensions, as UE 5.1 does."""
@@ -353,8 +361,13 @@ class Class:
 
 
 class InterchangePythonPipelineAsset(Object):
-    def __init__(self, class_name: str) -> None:
-        super().__init__("/Game/Pipelines/Pipeline", python_class=Class(class_name))
+    def __init__(self, class_name: str | None) -> None:
+        python_class = Class(class_name) if class_name else None
+        super().__init__("/Game/Pipelines/Pipeline", python_class=python_class)
+
+    def set_editor_property(self, name: str, value: type) -> None:
+        assert name == "python_class"
+        self.values[name] = Class(value.__name__)
 
 
 class SystemLibrary:
@@ -397,6 +410,28 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     entries["subsystems"] = subsystems
     entries["assets"] = {}
     entries["load_asset"] = lambda name: module.assets.get(name)
+    entries["effective"] = {}  # the Interchange settings that the editor uses
+    source = type("Settings", (), {})()
+    source.get_editor_property = lambda name: SettingsText(module.effective[name])
+    entries["load_object"] = lambda outer, name: source
+
+    def create_asset(name: str, folder: str, kind: type, factory: None) -> Any:
+        if module.fails == "create":
+            return None
+        asset = kind(None)
+        module.assets[f"{folder}/{name}.{name}"] = asset
+        return asset
+
+    entries["fails"] = ""
+    tools = type("AssetTools", (), {"create_asset": staticmethod(create_asset)})
+    entries["AssetToolsHelpers"] = type(
+        "AssetToolsHelpers", (), {"get_asset_tools": staticmethod(lambda: tools)}
+    )
+    library_functions = {
+        "does_asset_exist": staticmethod(lambda path: path in module.assets),
+        "save_loaded_asset": staticmethod(lambda asset, dirty: module.fails != "save"),
+    }
+    entries["EditorAssetLibrary"] = type("EditorAssetLibrary", (), library_functions)
     entries["variables"] = {}
     registry = AssetRegistry()
     helpers = type("AssetRegistryHelpers", (AssetRegistryHelpers,), {})

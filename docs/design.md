@@ -242,8 +242,9 @@ Use UTC timestamps and sequence numbers to avoid overwriting simultaneous report
 Name files `YYYYMMDDTHHMMSSZ-NNNN.json`. Remove only regular files with such names, never the new one.
 Refuse a report folder that is reached through a link below the project root. Before creation, undecided rules are not in the report,
 because the shared format has no field for them.
-FR-012 commands: `pipeline-ue-import-validator config [PATH]`, `check-facts FILE` and `check-assets`.
-Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error, 6 an asset could not be checked.
+FR-012 commands: `pipeline-ue-import-validator config [PATH]`, `check-facts FILE`, `check-assets` and `setup`.
+Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error, 6 an asset could not be checked
+or the setup did not work.
 The codes are those of pipeline-init, where 4 is a conflict.
 
 `check-facts` reads `{"format": "ue-import-facts", "version": "1.0", "assets": [...]}`. Each asset has the
@@ -267,6 +268,22 @@ before a commit with Git. It starts the engine without a window and lets the plu
   the files of single actors (`__ExternalActors__`), which belong to levels;
 - the engine splits its command line itself on Windows. The script is therefore named without a path, and quotes stand
   after the equals sign. Windows has not been tried.
+
+`setup --editor PATH [--write] [--remove]` (FR-016) connects the pipeline with a project. It is the only part that changes
+project settings, and only with `--write`:
+
+- the engine starts once to say which settings the editor uses, because it offers them to Python only as text, and which
+  of the listed assets are pipelines of this tool. With `--write` it also creates the missing asset, but only if
+  everything else is in order. After the change it starts again, and its answer decides whether the change stays;
+- the text of `Config/DefaultEngine.ini` is changed in place. Only the entries of the lists `Pipelines` change; the new
+  value is read again and compared with what was wanted. A key with an operator, a second value or an unknown format is
+  refused. The engine never writes this file for the tool;
+- values that only one person uses are never made the settings of the project. They are found because the editor uses
+  other lists than the file, or because `Saved/Config` has the same key;
+- a pipeline asset that somebody made by hand is used instead of a new one, since two would check everything twice;
+- the old file is kept in `Saved/PipelineUeImportValidator`. It comes back if the engine fails or reports a problem,
+  unless the file has changed again. A created asset stays, because the tool deletes no asset;
+- an open editor cannot be detected. It keeps the old settings, and *Set as Default* in it would write them back.
 
 ### IF-004: Unreal integration
 
@@ -340,8 +357,8 @@ The plugin (`plugin/`, built by `scripts/build_plugin.py`):
 - needs Python 3.11, so with an older engine it fails to load with a Python error before the self-diagnosis can run;
 - must be removed from every stack before it is disabled. UE 5.1 logs an error for a pipeline that does not load and
   then uses it anyway (`InterchangeManager.cpp`), which can crash the editor;
-- does not contain the pipeline asset, because only an editor can create it. A technical artist creates it and adds it
-  to the stacks by hand;
+- does not contain the pipeline asset, because an asset that one engine version saved does not load in an older one.
+  The command `setup` creates it in the project;
 - depends on the Python, Interchange and Data Validation plugins for the editor only, so a packaged game is not affected.
   Their names come from UE 5.1.
 
@@ -392,6 +409,7 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 - **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
   the README opening explicitly states UE 5.4+ is unverified.
 - **0.4.0:** first trial in a real engine, with its fixes, and `check-assets`.
+- **0.5.0:** `setup` replaces the steps by hand.
 - **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version, with Git by means of the hook (TC-106); freeze IF-002, IF-003, and CLI.
 
 ## Open questions to settle on a real engine

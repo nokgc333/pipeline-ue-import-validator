@@ -16,10 +16,29 @@ from pipeline_init.errors import PipelineInitError
 
 from . import __version__
 from .core.model import AssetFacts, Outcome, Stage, Verdict
-from .engine_check import EngineCheckError, SavedResult, check_in_engine, staged_assets
+from .engine_check import (
+    Engine,
+    EngineCheckError,
+    SavedResult,
+    ask_engine,
+    check_in_engine,
+    staged_assets,
+)
 from .evaluation import Configuration, evaluate, is_checked, load_configuration
 from .facts import FactsError, load_facts
 from .messages import Language, format_line, notice, printable, resolve_language
+from .project_setup import (
+    ASSET_FILE,
+    SETTINGS_FILE,
+    SETUP_SCRIPT,
+    ProjectState,
+    SetupError,
+    apply,
+    check_result,
+    make_plan,
+    read_file,
+    read_state,
+)
 from .resolution import is_excluded, ruleset_exclusions, size_conflicts
 from .settings import DISABLE_VARIABLE, LimitValues, limit_key
 
@@ -40,6 +59,39 @@ _REASONS: dict[str, dict[Language, str]] = {
     "elsewhere": {
         "en": "only assets below Content are checked",
         "ja": "Contentの中のアセットだけを検査します",
+    },
+}
+_SETUP: dict[str, dict[Language, str]] = {
+    "add": {
+        "en": "CHANGE {file}: make the pipeline the last one of {lists} lists",
+        "ja": "CHANGE {file}: {lists}個の一覧の最後に、このツールのパイプラインを置きます",
+    },
+    "remove": {
+        "en": "CHANGE {file}: take the pipeline out of {lists} lists",
+        "ja": "CHANGE {file}: {lists}個の一覧から、このツールのパイプラインを外します",
+    },
+    "create": {"en": "CREATE {asset}", "ja": "CREATE {asset}"},
+    "plan": {
+        "en": "Nothing has been changed. Close the editor, then add --write to do this.",
+        "ja": "まだ何も変えていません。エディターを閉じてから、--writeを付けて実行してください。",
+    },
+    "nothing": {"en": "Nothing to change.", "ja": "変えるものはありません。"},
+    "blocked": {
+        "en": "Nothing has been changed. Solve the problems above first.",
+        "ja": "何も変えていません。先に、上の問題を直してください。",
+    },
+    "restored": {
+        "en": "The setup did not work, so {file} is as before.",
+        "ja": "うまく設定できなかったので、{file}を元に戻しました。",
+    },
+    "backup": {"en": "Backup of the old file: {backup}", "ja": "元のファイルの控え: {backup}"},
+    "done": {
+        "en": "Done. If the editor was open, restart it before you change its project settings.",
+        "ja": "完了しました。エディターを開いていた場合は、設定を変える前に再起動してください。",
+    },
+    "unused": {
+        "en": "{asset} is no longer used. Delete it in the editor if you do not need it.",
+        "ja": "{asset}は使われなくなりました。不要なら、エディターで消してください。",
     },
 }
 
@@ -184,16 +236,71 @@ def _skip_reason(path: str, configuration: Configuration, language: Language) ->
     return None
 
 
+def _engine(arguments: argparse.Namespace, language: Language) -> Engine:
+    """Return the engine for the project, or raise ValueError."""
+    project, editor = Path(arguments.project).resolve(), Path(arguments.editor)
+    project_files = sorted(project.glob("*.uproject"))
+    if len(project_files) != 1:
+        raise ValueError(f"{project}: must have exactly one .uproject file")
+    if not editor.is_file():
+        raise ValueError(f"{editor}: not an existing file")
+    environment = {**os.environ, "PIPELINE_INIT_LANG": language}
+    return Engine(editor.resolve(), project_files[0], arguments.timeout, environment)
+
+
+def _set_up(arguments: argparse.Namespace) -> ExitCode:
+    """Show or make the changes that connect the checks with the project."""
+    language, remove = _language(sys.stdout), arguments.remove
+    try:
+        engine = _engine(arguments, language)
+    except ValueError as error:
+        _write(sys.stderr, [printable(f"ERROR {error}", None)])
+        return ExitCode.USAGE
+    project = engine.project_file.parent
+
+    def ask(create: bool) -> ProjectState:
+        return ask_engine(engine, SETUP_SCRIPT, {"create": create}, read_state)
+
+    def show(*lines: str, **values: object) -> None:
+        texts = {"file": SETTINGS_FILE, "asset": ASSET_FILE, **values}
+        found = [
+            _SETUP[each][language].format(**texts) if each in _SETUP else each for each in lines
+        ]
+        _write(sys.stdout, [printable(line, None) for line in found])
+
+    read_file(project)  # find out before the slow start whether it can be changed
+    state = ask(arguments.write and not remove)
+    if not remove:
+        show(*state.lines())
+        if state.problems(with_gate=False):
+            show("blocked")
+            return ExitCode.NOT_CHECKED
+    plan = make_plan(project, state, remove=remove)
+    steps = [("remove" if remove else "add")] if plan.lists else []
+    steps += ["create"] if plan.creates_asset else []
+    if not steps:
+        show("nothing")
+        return ExitCode.PASS
+    show(*steps, lists=plan.lists)
+    if not arguments.write:
+        show("plan")
+        return ExitCode.PASS
+    backup, problems = apply(project, plan, lambda: check_result(ask(False), remove=remove))
+    if backup is not None:
+        show("backup", backup=backup)
+    if problems:
+        show(*problems, "restored")
+        return ExitCode.NOT_CHECKED
+    show("done", *(["unused"] if remove and state.has_asset else []))
+    return ExitCode.PASS
+
+
 def _check_assets(arguments: argparse.Namespace) -> ExitCode:
     """Check saved assets with the engine; whatever cannot be checked is never a pass."""
-    project, editor = Path(arguments.project).resolve(), Path(arguments.editor)
+    project = Path(arguments.project).resolve()
     language = _language(sys.stdout)
     try:
-        project_files = sorted(project.glob("*.uproject"))
-        if len(project_files) != 1:
-            raise ValueError(f"{project}: must have exactly one .uproject file")
-        if not editor.is_file():
-            raise ValueError(f"{editor}: not an existing file")
+        engine = _engine(arguments, language)
         paths = _asset_paths(arguments.files, project)
     except ValueError as error:
         _write(sys.stderr, [printable(f"ERROR {error}", None)])
@@ -218,13 +325,7 @@ def _check_assets(arguments: argparse.Namespace) -> ExitCode:
             wanted.append(path)
     results: list[SavedResult] = []
     if wanted:
-        results = check_in_engine(
-            editor.resolve(),
-            project_files[0],
-            wanted,
-            timeout=arguments.timeout,
-            environment={**os.environ, "PIPELINE_INIT_LANG": language},
-        )
+        results = check_in_engine(engine, wanted)
     for result in results:
         if result.outcome == "unchecked":
             count[None] += 1
@@ -247,6 +348,8 @@ def _run(arguments: argparse.Namespace) -> ExitCode:
         return ExitCode.USAGE
     if arguments.command == "check-assets":
         return _check_assets(arguments)
+    if arguments.command == "setup":
+        return _set_up(arguments)
     assets = load_facts(arguments.file) if arguments.command == "check-facts" else ()
     configuration = load_configuration(arguments.project)
     if configuration is None:
@@ -278,7 +381,7 @@ def _parser() -> argparse.ArgumentParser:
         description="Judge Unreal Engine assets by the rules in pipeline.toml.",
         epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, "
         "5 internal error, "
-        "6 could not be checked.",
+        "6 could not be checked or set up.",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -299,15 +402,28 @@ def _parser() -> argparse.ArgumentParser:
     chosen.add_argument(
         "--staged", action="store_true", help="the asset files that the next Git commit changes"
     )
-    saved.add_argument(
-        "--editor", required=True, metavar="PATH", help="the program UnrealEditor-Cmd"
+    setup = commands.add_parser(
+        "setup", help="show what must change in the Unreal project so that imports are checked"
     )
-    saved.add_argument(
-        "--project", default=".", metavar="PATH", help="the Unreal project folder (default: here)"
-    )
-    saved.add_argument(
-        "--timeout", type=_seconds, default=600, metavar="SECONDS", help="default: 600"
-    )
+    setup.add_argument("--write", action="store_true", help="make the changes")
+    setup.add_argument("--remove", action="store_true", help="take the pipeline out again")
+    for each in (saved, setup):
+        each.add_argument(
+            "--editor", required=True, metavar="PATH", help="the program UnrealEditor-Cmd"
+        )
+        each.add_argument(
+            "--project",
+            default=".",
+            metavar="PATH",
+            help="the Unreal project folder (default: here)",
+        )
+        each.add_argument(
+            "--timeout",
+            type=_seconds,
+            default=600,
+            metavar="SECONDS",
+            help="for each start of the engine (default: 600)",
+        )
     return parser
 
 
@@ -323,7 +439,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             warnings.simplefilter("always")
             warnings.showwarning = show
             return _run(arguments)
-    except EngineCheckError as error:
+    except (EngineCheckError, SetupError) as error:
         _write(sys.stderr, [printable(f"ERROR {error}", None)])
         return ExitCode.NOT_CHECKED
     except PipelineInitError as error:

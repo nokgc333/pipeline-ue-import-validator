@@ -1,13 +1,14 @@
-"""Start Unreal Engine without a window to check saved assets, and trust only a full answer."""
+"""Start Unreal Engine without a window for one task, and trust only a full answer."""
 
 import json
 import os
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, TypeVar
 
 FOLDER_VARIABLE = "PIPELINE_UE_IMPORT_VALIDATOR_FOLDER"
 REQUEST = "request.json"
@@ -15,10 +16,11 @@ RESULT = "result.json"
 SCRIPT = "check_saved_assets_for_uiv.py"  # the engine finds it in the plugin's Python folder
 OUTCOMES = ("pass", "block", "undetermined", "unchecked", "error")
 _LOG_LINES = 5
+Answer = TypeVar("Answer")
 
 
 class EngineCheckError(Exception):
-    """The assets could not be checked, which must never look like a pass."""
+    """The engine could not do its task, which must never look like a pass."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,12 +72,12 @@ def staged_assets(project: Path) -> list[str]:
 
 
 def command(
-    editor: Path, project_file: Path, log: Path, platform: str = sys.platform
+    editor: Path, project_file: Path, script: str, log: Path, platform: str = sys.platform
 ) -> str | list[str]:
     """Return the command; on Windows as one text, because the engine splits it itself."""
     options = [
         "-run=pythonscript",
-        f"-script={SCRIPT}",
+        f"-script={script}",
         "-nullrhi",
         "-nosplash",
         "-nosound",
@@ -87,14 +89,13 @@ def command(
     return [str(editor), str(project_file), *options, f"-abslog={log}"]
 
 
-def read_results(folder: Path, paths: Sequence[str]) -> list[SavedResult] | None:
+def read_results(data: Any, paths: Sequence[str]) -> list[SavedResult] | None:
     """Return one valid result for every path in order, or None."""
     try:
-        data = json.loads((folder / RESULT).read_text(encoding="utf-8"))
         results = [
             SavedResult(each["path"], each["outcome"], tuple(each["lines"])) for each in data
         ]
-    except (OSError, ValueError, TypeError, KeyError):
+    except (TypeError, KeyError):
         return None
     valid = all(
         each.outcome in OUTCOMES and all(isinstance(line, str) for line in each.lines)
@@ -113,38 +114,55 @@ def _log_errors(log: Path) -> str:
     return "".join(f"; {line}" for line in errors[-_LOG_LINES:])
 
 
-def check_in_engine(
-    editor: Path,
-    project_file: Path,
-    paths: Sequence[str],
-    *,
-    timeout: float,
-    environment: Mapping[str, str],
-) -> list[SavedResult]:
-    """Check saved assets by their project-relative paths, or raise EngineCheckError."""
+@dataclass(frozen=True, slots=True)
+class Engine:
+    """Name the engine program, the project and how to run them."""
+
+    editor: Path
+    project_file: Path
+    timeout: float
+    environment: Mapping[str, str]
+
+
+def ask_engine(
+    engine: Engine, script: str, request: Any, read: Callable[[Any], Answer | None]
+) -> Answer:
+    """Run a script of the plugin, and return what ``read`` makes of its answer.
+
+    Raise EngineCheckError if there is no answer or if ``read`` returns None for it.
+    """
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         folder = Path(name)
-        (folder / REQUEST).write_text(json.dumps(list(paths)), encoding="utf-8")
+        (folder / REQUEST).write_text(json.dumps(request), encoding="utf-8")
         log = folder / "engine.log"
         try:
             subprocess.run(
-                command(editor, project_file, log),
-                cwd=project_file.parent,
-                env={**environment, FOLDER_VARIABLE: name},
+                command(engine.editor, engine.project_file, script, log),
+                cwd=engine.project_file.parent,
+                env={**engine.environment, FOLDER_VARIABLE: name},
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=timeout,
+                timeout=engine.timeout,
                 check=False,  # other plugins can also cause an error code; the result decides
             )
         except OSError as error:
             raise EngineCheckError(f"Unreal Engine could not start: {error}") from None
         except subprocess.TimeoutExpired:
-            raise EngineCheckError(f"Unreal Engine did not finish within {timeout:g} s") from None
-        results = read_results(folder, paths)
-        if results is None:
+            limit = f"{engine.timeout:g} s"
+            raise EngineCheckError(f"Unreal Engine did not finish within {limit}") from None
+        try:
+            answer = read(json.loads((folder / RESULT).read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            answer = None
+        if answer is None:
             raise EngineCheckError(
                 "Unreal Engine gave no result. The project needs the enabled plugin "
                 f"PipelineUeImportValidator in the same version{_log_errors(log)}"
             )
-        return results
+        return answer
+
+
+def check_in_engine(engine: Engine, paths: Sequence[str]) -> list[SavedResult]:
+    """Check saved assets by their project-relative paths, or raise EngineCheckError."""
+    return ask_engine(engine, SCRIPT, list(paths), lambda data: read_results(data, paths))

@@ -72,24 +72,42 @@ the message log.
 
 ### Installation
 
-The plugin needs UE 5.4 or later. These steps were tried in UE 5.5.4: the asset, one of the lists and *Set as Default*
-by hand in a Japanese editor, and all lists with the self-diagnosis in a project that a script had set up.
+The plugin needs UE 5.4 or later. The command `setup` was tried in UE 5.5.4 on a Mac, and so were the steps by hand:
+the asset, one of the lists and *Set as Default* in a Japanese editor.
 
 Use release 0.4.0 or later: in UE 5.5, the self-diagnosis of 0.3.0 reports a problem that no setting can solve.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
 2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
-3. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group, choose
+3. Add the settings below to `pipeline.toml`, close the editor, and run the command `setup`:
+
+   ```sh
+   pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
+   ```
+
+   It only shows what it would do. With `--write`, it creates the pipeline asset, makes it the last pipeline of every
+   list in `Config/DefaultEngine.ini`, and runs the self-diagnosis. If that fails, it puts the old settings file back.
+   Then submit both files. The command is not part of release 0.4.0.
+
+`setup` can run again at any time, for example after somebody has added a list. `setup --remove --write` takes the
+pipeline out of every list, but it deletes no asset. The project gets its own copy of the engine's lists, so later
+changes of the engine to these lists have no effect. The same is true after the steps by hand.
+
+#### By hand
+
+These steps replace step 3.
+
+1. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group, choose
    `ImportValidatorPipeline` as its class, and save it.
-4. In the project settings, under *Engine > Interchange*, add that asset as the last pipeline of every list. Every stack
+2. In the project settings, under *Engine > Interchange*, add that asset as the last pipeline of every list. Every stack
    under *Import Content* and *Import Into Level* has the list `Pipelines`, and one more for each entry of
    `Per Translator Pipelines`. UE 5.5.4 has 11 lists in total.
-5. Click *Set as Default* on the same page. Otherwise the change is saved only for you, and the self-diagnosis does not
+3. Click *Set as Default* on the same page. Otherwise the change is saved only for you, and the self-diagnosis does not
    see it.
-6. If the engine does not use Interchange for FBX files, add `Interchange.FeatureFlags.Import.FBX=1` under
+4. If the engine does not use Interchange for FBX files, add `Interchange.FeatureFlags.Import.FBX=1` under
    `[SystemSettings]` in `Config/DefaultEngine.ini`. It is on in UE 5.5.4 and off in UE 5.1.
-7. Restart the editor and run this in its Python console. Every line must start with `OK`; the others say what to do.
+5. Restart the editor and run this in its Python console. Every line must start with `OK`; the others say what to do.
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose
@@ -98,7 +116,7 @@ diagnose()
 ```
 
 To turn the checks off, start the editor with the environment variable `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1`.
-To remove the plugin, first remove the asset from every stack. In the source of UE 5.1, an import can crash the editor
+To remove the plugin, first remove the asset from every stack, for example with `setup --remove --write`. In the source of UE 5.1, an import can crash the editor
 if a stack still names a pipeline that no longer loads.
 
 ### Before a commit
@@ -148,16 +166,16 @@ meshes their own limit.
 | Command | Purpose |
 |---------|---------|
 | `pipeline-ue-import-validator config [PATH]` | Show the settings that apply |
+| `pipeline-ue-import-validator setup --editor PATH [--project PATH] [--write] [--remove] [--timeout SECONDS]` | Connect the checks with an Unreal project |
 | `pipeline-ue-import-validator check-assets (--staged \| FILE...) --editor PATH [--project PATH] [--timeout SECONDS]` | Check saved assets with Unreal Engine |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | Judge the assets described in a JSON file |
 
-Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error, 6 an
-asset could not be checked by `check-assets`. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
+Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error, 6
+`check-assets` could not check an asset or `setup` did not work. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
 ## Planned
 
 - Checks with UE 5.4, Windows, Perforce and production assets.
-- A command that does the installation steps in the editor.
 
 ## Design
 

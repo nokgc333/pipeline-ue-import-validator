@@ -37,6 +37,15 @@ reason of a stopped import in a notification or the message log.
 The installation steps were done by hand for 1 of the 11 pipeline lists. A script filled all of them in the project of
 the other tests.
 
+The command `setup`, which came after 0.4.0, was tried in new projects on the same day:
+
+- `setup --write` filled all 11 lists and created the asset in 21 seconds. The self-diagnosis succeeded, an FBX file with
+  too many triangles was stopped, and a good one was imported. A second run changed nothing;
+- `setup --remove --write` emptied all 11 lists of the pipeline and left the asset;
+- in a project that was set up by hand, there was nothing to change;
+- a read-only settings file, and a copy of the settings below `Saved/Config` that was put there for the test, were
+  refused without a change.
+
 ## Differences from what was expected
 
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.

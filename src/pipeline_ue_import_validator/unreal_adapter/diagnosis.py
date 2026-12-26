@@ -10,7 +10,7 @@ from typing import Any
 
 import unreal
 
-from ..messages import notice, printable
+from ..messages import Language, notice, printable
 from ..unreal_ini import pipeline_stacks, read_settings
 from .host import (
     disabled,
@@ -40,16 +40,21 @@ def diagnose() -> bool:
     """Log one line for each condition and return whether all of them are met."""
     language = message_language()
     complete = not disabled(language)
+    for _, line in diagnosis(language):
+        good = line.startswith("OK ")
+        complete = complete and good
+        (unreal.log if good else unreal.log_error)(line)
+    return complete
+
+
+def diagnosis(language: Language) -> Iterator[Line]:
+    """Yield the kind and the text of each line; the text of a met condition starts with OK."""
     for check in (_versions, _plugins, _settings, _gate, _routes, _hooks):
         try:
-            lines = [notice(key, language, detail=printable(text, None)) for key, text in check()]
+            for key, text in check():
+                yield key, notice(key, language, detail=printable(text, None))
         except Exception as error:  # a check that fails must not hide the others
-            lines = [problem_line(error, language)]
-        for line in lines:
-            good = line.startswith("OK ")
-            complete = complete and good
-            (unreal.log if good else unreal.log_error)(line)
-    return complete
+            yield "error", problem_line(error, language)
 
 
 def _versions() -> Iterator[Line]:
@@ -92,7 +97,7 @@ def _gate() -> Iterator[Line]:
             unknown.append(label)
             continue
         for name, lists in stacks:
-            safe = all(paths and _is_validator(paths[-1]) for paths in lists)
+            safe = all(paths and is_validator(paths[-1]) for paths in lists)
             (good if safe else bad).append(f"{label} > {name}")
     if bad:
         yield "no gate", ", ".join(bad)
@@ -102,7 +107,8 @@ def _gate() -> Iterator[Line]:
         yield "gate", ", ".join(good)
 
 
-def _is_validator(path: str) -> bool:
+def is_validator(path: str) -> bool:
+    """Return whether the path is an asset with the pipeline of this tool."""
     asset: Any = unreal.load_asset(path)
     if not isinstance(asset, unreal.InterchangePythonPipelineAsset):
         return False

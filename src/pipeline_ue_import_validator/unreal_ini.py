@@ -1,14 +1,23 @@
-"""Read the Interchange pipeline stacks from the text of ``DefaultEngine.ini``.
+"""Read and change the Interchange pipeline stacks in the text of ``DefaultEngine.ini``.
 
 The format follows ``BaseEngine.ini`` of UE 5.1. Anything unexpected raises ValueError: a stack
 that is skipped silently would look protected.
 """
 
+import codecs
 import re
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import TypeAlias
 
-_SECTION = "[/script/interchangeengine.interchangeprojectsettings]"
+SECTION = "[/Script/InterchangeEngine.InterchangeProjectSettings]"
+_SECTION = SECTION.lower()
+_OPERATORS = "+-.!@*^~"
+_ENCODINGS = (
+    (codecs.BOM_UTF8, "utf-8"),
+    (codecs.BOM_UTF16_LE, "utf-16-le"),
+    (codecs.BOM_UTF16_BE, "utf-16-be"),
+)
 _TOKEN = re.compile(r'\s*(?:([(),=])|"((?:[^"\\]|\\.)*)"|([^\s(),="]+))')
 Value: TypeAlias = "str | list[tuple[str | None, Value]]"  # a list holds fields or items
 
@@ -20,22 +29,73 @@ def read_settings(path: Path) -> dict[str, str]:
     that is edited with an operator such as ``+`` or ``!`` becomes empty, which never parses.
     """
     try:
-        data = path.read_bytes()
-        utf16 = data.startswith((b"\xff\xfe", b"\xfe\xff"))
-        text = data.decode("utf-16" if utf16 else "utf-8-sig")
+        return settings_in(path.read_bytes())
     except (OSError, UnicodeError):
         return {}
+
+
+def settings_in(data: bytes) -> dict[str, str]:
+    """Do the same for the bytes of a file; raise UnicodeError if they are no text."""
     values: dict[str, str] = {}
+    for _, name, value in _entries(_decode(data)[2].splitlines()):
+        plain = name.lstrip(_OPERATORS)
+        values[plain] = value if plain == name else ""
+    return values
+
+
+def _decode(data: bytes) -> tuple[bytes, str, str]:
+    """Return the byte order mark, the encoding and the text."""
+    for mark, encoding in _ENCODINGS:
+        if data.startswith(mark):
+            return mark, encoding, data[len(mark) :].decode(encoding)
+    return b"", "utf-8", data.decode("utf-8")
+
+
+def _entries(lines: list[str]) -> list[tuple[int, str, str]]:
+    """Return the line number, lowercase key and value of each entry of the section."""
+    found = []
     inside = False
-    for line in map(str.strip, text.splitlines()):
+    for number, line in enumerate(map(str.strip, lines)):
         if line.startswith("["):
             inside = line.lower().startswith(_SECTION)  # a comment may follow
         elif inside and "=" in line:
             key, _, value = line.partition("=")
-            name = key.strip().lower()
-            plain = name.lstrip("+-.!@*^~")
-            values[plain] = value if plain == name else ""
-    return values
+            found.append((number, key.strip().lower(), value))
+    return found
+
+
+def with_settings(data: bytes, values: Mapping[str, str]) -> bytes:
+    """Return the bytes of the file with these values, and leave every other byte alone."""
+    mark, encoding, text = _decode(data)
+    lines = text.splitlines(keepends=True)
+    end = "\r\n" if "\r\n" in text else "\n"
+    entries = _entries(lines)
+    added = []
+    for key, value in values.items():
+        places = [
+            (number, name) for number, name, _ in entries if name.lstrip(_OPERATORS) == key.lower()
+        ]
+        if not places:
+            added.append(f"{key}={value}{end}")
+        elif len(places) > 1 or places[0][1] != key.lower():
+            raise ValueError(f"{key} is written more than once or with an operator")
+        else:
+            number = places[0][0]
+            line = lines[number]
+            ending = line[len(line.rstrip("\r\n")) :]
+            lines[number] = f"{line.partition('=')[0]}={value}{ending}"
+    if added:
+        headers = [n for n, line in enumerate(lines) if line.strip().lower().startswith(_SECTION)]
+        if not headers:
+            if lines and not lines[-1].endswith(("\r", "\n")):
+                lines[-1] += end
+            lines += [end] if lines else []
+            headers = [len(lines)]
+            lines.append(SECTION + end)
+        elif not lines[headers[0]].endswith(("\r", "\n")):
+            lines[headers[0]] += end
+        lines[headers[0] + 1 : headers[0] + 1] = added
+    return mark + "".join(lines).encode(encoding)
 
 
 def _tokens(text: str) -> list[tuple[str, str]]:
@@ -127,3 +187,46 @@ def pipeline_stacks(text: str) -> list[tuple[str, list[list[str]]]]:
             raise ValueError("expected a name and a stack")
         found.append((entry[0][1], _pipeline_lists(entry[1][1])))
     return found
+
+
+def _wanted(paths: list[str], known: Collection[str], last: str | None) -> list[str]:
+    """Return a list without the known pipelines, or with one of them at its end."""
+    if last is not None and paths and paths[-1] in known:
+        return paths
+    return [path for path in paths if path not in known] + ([] if last is None else [last])
+
+
+def change_pipelines(text: str, known: Collection[str], last: str | None) -> tuple[str, int]:
+    """Make ``last`` the last pipeline of every list, or remove the known ones without it.
+
+    Return the new text and the number of changed lists. Everything else in the text stays, and
+    the result is read again: ValueError means that this would not have worked.
+    """
+    before = pipeline_stacks(text)
+    # Each open parenthesis: its key, whether it is in the stacks, its start, its texts and paths.
+    nested: list[tuple[str, bool, int, list[str], list[str]]] = [("", False, 0, [], [])]
+    edits: list[tuple[int, int, str]] = []
+    previous: list[str] = ["", ""]
+    for match in _TOKEN.finditer(text.rstrip()):
+        mark, quoted, bare = match.groups()
+        if mark == "(":
+            key = previous[0].lower() if previous[1] == "=" else ""
+            inside = nested[-1][1] or key == "pipelinestacks"
+            nested.append((key, inside, match.end(), [], []))
+        elif mark == ")":
+            key, inside, start, raw, paths = nested.pop()
+            wanted = _wanted(paths, known, last)
+            if key == "pipelines" and inside and wanted != paths:
+                kept = [each for each, path in zip(raw, paths, strict=True) if path not in known]
+                kept += [] if last is None else [f'"{last}"']
+                edits.append((start, match.start(1), ",".join(kept)))
+        elif mark is None:
+            nested[-1][3].append(match[0].strip())
+            nested[-1][4].append(bare if quoted is None else quoted)
+        previous = [previous[1], mark or (bare if quoted is None else quoted)]
+    for start, stop, content in reversed(edits):
+        text = text[:start] + content + text[stop:]
+    expected = [(name, [_wanted(each, known, last) for each in lists]) for name, lists in before]
+    if pipeline_stacks(text) != expected:
+        raise ValueError("a stack has no list of pipelines")
+    return text, len(edits)

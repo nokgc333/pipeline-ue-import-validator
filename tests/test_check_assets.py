@@ -290,14 +290,14 @@ def test_files_and_staged_exclude_each_other(run: Run) -> None:
 
 def test_windows_gets_quotes_after_the_equals_sign() -> None:
     """The engine splits its raw command line itself, so quotes around a whole option fail."""
-    words = (Path("a b/Editor"), Path("c d/G.uproject"), Path("e f/engine.log"))
+    words = (Path("a b/Editor"), Path("c d/G.uproject"), "x.py", Path("e f/engine.log"))
     line = engine_check.command(*words, platform="win32")
     assert isinstance(line, str)
-    assert line.startswith(f'"{words[0]}" "{words[1]}" -run=pythonscript ')
-    assert line.endswith(f'-abslog="{words[2]}"')
+    assert line.startswith(f'"{words[0]}" "{words[1]}" -run=pythonscript -script=x.py ')
+    assert line.endswith(f'-abslog="{words[3]}"')
     parts = engine_check.command(*words, platform="darwin")
     assert parts[0] == str(words[0])
-    assert parts[-1] == f"-abslog={words[2]}"
+    assert parts[-1] == f"-abslog={words[3]}"
 
 
 @pytest.fixture
@@ -315,7 +315,8 @@ def inside(
 
         (folder / engine_check.REQUEST).write_text(json.dumps(paths), encoding="utf-8")
         run()
-        results = engine_check.read_results(folder, paths)
+        answer = json.loads((folder / engine_check.RESULT).read_text(encoding="utf-8"))
+        results = engine_check.read_results(answer, paths)
         assert results is not None
         return [{"outcome": each.outcome, "lines": each.lines} for each in results]
 
