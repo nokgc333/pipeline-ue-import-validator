@@ -388,6 +388,7 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     paths = type("Paths", (), functions)
     entries: dict[str, object] = {"Paths": paths, "uclass": _same, "ufunction": _same}
     entries["get_editor_subsystem"] = subsystems.get
+    entries["subsystems"] = subsystems
     entries["assets"] = {}
     entries["load_asset"] = lambda name: module.assets.get(name)
     entries["variables"] = {}
@@ -397,7 +398,10 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
     entries["AssetRegistryHelpers"] = helpers
     library = type("SystemLibrary", (SystemLibrary,), {})
     library.get_console_variable_bool_value = staticmethod(  # type: ignore[attr-defined]
-        lambda name: module.variables.get(name, True)
+        lambda name: module.variables.get(name, True) is True
+    )
+    library.get_console_variable_string_value = staticmethod(  # type: ignore[attr-defined]
+        lambda name: {True: "true", False: "false", None: ""}[module.variables.get(name, True)]
     )
     entries["SystemLibrary"] = library
     for level in ("log", "log_warning", "log_error"):
