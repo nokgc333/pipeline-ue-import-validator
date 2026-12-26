@@ -26,6 +26,10 @@ class ImportValidatorPipeline(unreal.InterchangePythonPipelineBase):
     def scripted_execute_pipeline(
         self, base_node_container: Any, source_datas: Any, content_base_path: str
     ) -> None:
+        if not str(content_base_path):
+            # The import dialog runs the pipelines for its preview before the folder is known.
+            # Nothing is created then, and the import itself runs them again with the folder.
+            return
         language = message_language()
         if disabled(language):
             return
