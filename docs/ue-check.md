@@ -8,10 +8,11 @@ The tests of this repository use a fake engine. This page records what was tried
 | System | macOS 26.3, Apple M2. The editor was in Japanese |
 | Date | 2026-12-26 |
 | Settings | [examples/pipeline.toml](../examples/pipeline.toml) in an empty project |
-| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains. Only `setup` is from 0.5.0 |
+| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains. `setup` and the props below are from 0.5.0 |
 
 No other engine version and no other system has been tried. Most imports ran through Python (`AssetImportTask`),
-not through the import dialog. The test files are cubes and a sphere made for this check, not production assets.
+not through the import dialog. The files of the 12 tests are cubes and a sphere. The props below are closer to
+production, but they were made for this check too.
 
 ## Results
 
@@ -48,7 +49,36 @@ The command `setup` of 0.5.0 was tried in new projects on the same day:
 - the engine itself changed line endings and added a section for its Android file server to `DefaultEngine.ini` of a
   new project. It did the same without this tool.
 
+## Props with textures and several LODs
+
+Thirteen files from Blender 4.5.3: twelve FBX files and one glTF file. Most are a barrel of 40,222, 20,160 and 10,248
+triangles with two materials, six embedded textures and a collision hull. The others are sets of three props and a
+skinned mesh. Limits are those of the example settings, such as 50,000 triangles.
+
+| File | What was seen |
+| --- | --- |
+| A good barrel, with and without type prefixes; a set of three props; a glTF file | Imported. The LODs together have more triangles than the limit, but only LOD0 counts |
+| A skinned mesh with three LODs of 70,336, 30,368 and 10,248 triangles, limit 80,000 | Imported |
+| 60,444 triangles, or 5 material slots | Stopped, nothing was created |
+| A set in which one of three props has 60,444 triangles | Stopped as a whole |
+| An embedded texture of 8,192 px, or a barrel of 90 m | Created and reported as an error |
+| An embedded texture of 1,000 px | Created with a warning |
+| Two LODs, with Nanite off | Created and reported as an error |
+| No collision hull, with the engine's own collision off | Created and reported as an error. The hulls named `UCX_` of the others were counted |
+| The file of a good barrel replaced by one with an error | The mesh, its materials and its textures did not change |
+
+The measured triangles equal those that Blender had. `check-assets` ended with 0 for the saved barrel and with 1 for the
+barrel of 90 m. Three files were also imported by hand through the import dialog: two good ones, and one with an error,
+which was stopped.
+
 ## Differences from what was expected
+
+- The import dialog runs the pipelines for a preview when it opens, before the folder of the import is known. The tool
+  took that for an import and logged an internal error, although the import itself worked afterwards. Fixed after 0.5.0.
+- With the default import settings, UE turns Nanite on and creates a collision itself. The checks of LODs and collision
+  then find nothing, because Nanite meshes are exempt and the collision is there.
+- No Python function was found that tells the size of a texture inside an FBX or glTF file before it is created.
+- A reimport with fewer LODs kept the old third LOD. The engine did the same without this tool.
 
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.
 - A commandlet has no `StaticMeshEditorSubsystem` until the module `StaticMeshEditor` is loaded. Fixed.

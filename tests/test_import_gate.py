@@ -73,6 +73,25 @@ def test_violation_disables_every_asset_of_that_file_only(run: Import, project: 
     assert enabled(good) == {True}
 
 
+def test_the_preview_of_the_import_dialog_is_left_alone(run: Import, project: Path) -> None:
+    """UE runs the pipelines without a folder when its dialog opens; nothing is created then."""
+    container = fake.InterchangeBaseNodeContainer(*mesh(82_000, name="rock"))
+    assert run(container, folder="") == []
+    assert enabled(container) == {True}
+    assert {
+        node.get_asset_name()
+        for node in container.nodes.values()
+        if hasattr(node, "get_asset_name")
+    } >= {"rock"}
+    assert not (project / "Saved").exists()
+
+
+def test_an_unreadable_folder_stops_the_import(run: Import) -> None:
+    container = fake.InterchangeBaseNodeContainer(*mesh())
+    assert run(container, folder="/")[0] == ("log_error", "Import stopped: rock_model_v001.fbx")
+    assert enabled(container) == {False}
+
+
 def test_all_violations_of_a_file_are_listed(run: Import) -> None:
     container = fake.InterchangeBaseNodeContainer(
         *mesh(82_000), *mesh(name="SM_wall", slots=5), *mesh(name="SM_ok")

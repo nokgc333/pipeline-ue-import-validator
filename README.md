@@ -57,7 +57,8 @@ It works only with the plugin, and only after you make its pipeline the last one
 - **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
   or an invalid character in a name. Other files continue. Assets imported before this tool was added are reimported
   without this step.
-- **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
+- **After creation:** the size, LODs and collision of a mesh, and the size of a texture inside an FBX or glTF file, are
+  known only now, so these errors do not stop the import.
   They are reported, and nothing is deleted. Data Validation repeats the checks on save, and reports remaining errors.
   With Git, the editor does not run it before a commit, so such an asset can still be submitted without
   the hook below. The engine's command `-run=DataValidation` does not load this check either and reports success.
