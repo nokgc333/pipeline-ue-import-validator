@@ -11,10 +11,9 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 
 ## Status
 
-0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
+0.4.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
 The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must stop submissions, as described in
-*Before a commit* below. Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have
-the fixes that this trial led to.
+*Before a commit* below. Perforce, UE 5.4, later versions and Windows have not been tried.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -75,8 +74,7 @@ Errors found on save are also in the message log.
 The plugin needs UE 5.4 or later. These steps were tried in UE 5.5.4: the asset, one of the lists and *Set as Default*
 by hand in a Japanese editor, and all lists with the self-diagnosis in a project that a script had set up.
 
-**With release 0.3.0, the self-diagnosis reports a problem with glTF files in UE 5.5 that no setting can solve**, and the
-editor part may show English messages in a Japanese editor. Both are fixed for the next release.
+Use release 0.4.0 or later: in UE 5.5, the self-diagnosis of 0.3.0 reports a problem that no setting can solve.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
@@ -110,7 +108,8 @@ This command starts the engine without a window, checks the asset files that are
 pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
 ```
 
-It needs the plugin in the project, and it is not part of release 0.3.0. To run it before each commit, copy
+It needs the plugin in the project and the command from `uv tool install pipeline-ue-import-validator`, both in release
+0.4.0 or later. To run it before each commit, copy
 [examples/pre-commit](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/pre-commit) to `.git/hooks/` and set its paths. For CI, name the files instead of `--staged`.
 
 - An asset that cannot be checked also stops the commit, for example when the engine does not start.
@@ -156,7 +155,7 @@ asset could not be checked by `check-assets`. Warnings, undecided rules and asse
 
 ## Planned
 
-- A check of everything above in a real engine.
+- Checks with UE 5.4, Windows, Perforce and production assets.
 - Editor notifications and the message log.
 
 ## Design

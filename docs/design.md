@@ -392,6 +392,7 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
   Python can call was found in the references; look again on a real engine.
 - **0.3.0:** bilingual README, design, ADRs, security document, and demo are present;
   the README opening explicitly states UE 5.4+ is unverified.
+- **0.4.0:** first trial in a real engine, with its fixes, and `check-assets`.
 - **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version; freeze IF-002, IF-003, and CLI.
 
 ## Open questions to settle on a real engine

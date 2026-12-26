@@ -8,7 +8,7 @@ The tests of this repository use a fake engine. This page records what was tried
 | System | macOS 26.3, Apple M2. The editor was in Japanese |
 | Date | 2026-12-26 |
 | Settings | [examples/pipeline.toml](../examples/pipeline.toml) in an empty project |
-| Tool | 0.3.0 with the fixes that came after it |
+| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains |
 
 No other engine version and no other system has been tried. Most imports ran through Python (`AssetImportTask`),
 not through the import dialog. The test files are cubes and a sphere made for this check, not production assets.
