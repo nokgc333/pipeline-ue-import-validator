@@ -2,7 +2,6 @@
 
 import json
 import os
-import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -69,10 +68,14 @@ def game(
     project: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Game:
     module, _ = engine
     module.__dict__["assets"] = {DEFAULT: fake.Object("/Interchange/Pipelines/Default")}
     (project / "Game.uproject").touch()
+    module.__dict__["engine_config"] = tmp_path_factory.mktemp("Engine")
+    lines = "".join(f"{key}={value}\n" for key, value in BASE.items())
+    (module.engine_config / "BaseEngine.ini").write_text(f"{SECTION}\n{lines}")
     game = Game(module, project, capsys)
     game.ini.write_bytes(START)
     monkeypatch.setenv(engine_check.FOLDER_VARIABLE, "")
@@ -128,9 +131,6 @@ def test_setup_twice_and_removal(game: Game) -> None:
 
 def test_a_missing_settings_file_is_created(game: Game) -> None:
     game.ini.unlink()
-    folder = game.project / "Saved/Config/MacEditor"
-    folder.mkdir(parents=True)
-    (folder / "Engine.ini").write_text("[Other]\n")  # nobody has settings of their own
     code, out, _ = game("--write")
     assert code == 0
     assert "Backup" not in out
@@ -202,15 +202,47 @@ def test_another_asset_is_never_replaced(game: Game) -> None:
     assert game.module.assets[project_setup.PIPELINE] is other
     assert game.ini.read_bytes() == START
 
+    value = stacks(Scene=[DEFAULT, project_setup.PIPELINE])
+    game.ini.write_bytes(f"{SECTION}\nSceneImportSettings={value}\n".encode())
+    assert game("--remove", "--write")[1] == "Nothing to change.\n"
+
+
+def test_a_deleted_asset_is_taken_out_of_the_lists(game: Game) -> None:
+    assert game("--write")[0] == 0
+    del game.module.assets[project_setup.PIPELINE]
+    code, out, _ = game("--remove", "--write")
+    assert (code, "no longer used" in out) == (0, False)
+    assert project_setup.PIPELINE not in str(game.lists())
+
+
+def test_an_asset_alone_can_fail(game: Game) -> None:
+    assert game("--write")[0] == 0
+    written = game.ini.read_bytes()
+    del game.module.assets[project_setup.PIPELINE]
+
+    def lose(number: int) -> None:
+        if number == 2:
+            game.module.assets.clear()
+
+    game.before = lose
+    code, out, _ = game("--write")
+    assert (code, "is as before" in out, "was created" in out) == (6, False, True)
+    assert game.ini.read_bytes() == written
+
+
+def test_disabled_checks_are_mentioned(game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PIPELINE_UE_IMPORT_VALIDATOR_DISABLE", "1")
+    assert "disabled by PIPELINE_UE_IMPORT_VALIDATOR_DISABLE" in game("--write")[2]
+
 
 @pytest.mark.parametrize("present", [True, False])
 def test_personal_settings_are_not_shared(game: Game, present: bool) -> None:
     if present:
         game.ini.write_bytes(f"{SECTION}\nContentImportSettings={CONTENT}\n".encode())
-    game.module.personal = {"ContentImportSettings": stacks(Assets=["/Game/Mine.Mine"])}
-    folder = game.project / "Saved/Config/MacEditor"
-    folder.mkdir(parents=True)
-    (folder / "Engine.ini").write_text(f"{SECTION}\nContentImportSettings=(x)\n")
+    # Such values can be in Saved/Config, in UserEngine.ini or in the file of one platform.
+    paths = [DEFAULT, "/Game/Mine.Mine"]
+    game.module.assets[paths[1]] = fake.InterchangePythonPipelineAsset("ImportValidatorPipeline")
+    game.module.personal = {"ContentImportSettings": stacks(Assets=paths, Textures=paths)}
     before = game.ini.read_bytes()
     code, _, err = game("--write")
     assert code == 6
@@ -239,14 +271,21 @@ def test_a_file_that_cannot_be_changed_safely(game: Game, content: bytes) -> Non
     assert game.ini.read_bytes() == content
 
 
-def test_a_read_only_file_is_found_before_the_engine_starts(
-    game: Game, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    game.ini.chmod(stat.S_IREAD)
+def test_a_read_only_file(game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(os, "access", lambda *_: False)  # an administrator can always write
+    assert game()[0] == 0
     code, _, err = game("--write")
-    assert (code, game.requests) == (6, [])
+    assert code == 6
     assert "read-only" in err
+    assert game.ini.read_bytes() == START
+    assert project_setup.PIPELINE not in game.module.assets  # it would be there for nothing
+
+
+def test_nothing_to_change_needs_no_check_out(game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert game("--write")[0] == 0
+    monkeypatch.setattr(os, "access", lambda *_: False)
+    code, out, _ = game("--write")
+    assert (code, out.splitlines()[-1]) == (0, "Nothing to change.")
 
 
 def test_a_result_that_does_not_work_is_taken_back(game: Game) -> None:
@@ -258,7 +297,11 @@ def test_a_result_that_does_not_work_is_taken_back(game: Game) -> None:
     code, out, _ = game("--write")
     assert code == 6
     assert "does not use the new value" in out
-    assert out.splitlines()[-1] == f"The setup did not work, so {INI} is as before."
+    assert out.splitlines()[-2:] == [
+        f"The setup did not work, so {INI} is as before.",
+        "Content/PipelineUeImportValidator/ImportValidator.uasset was created and stays. "
+        "The next setup uses it.",
+    ]
     assert game.ini.read_bytes() == START
 
 
@@ -268,9 +311,10 @@ def test_an_engine_that_fails_after_the_change(game: Game) -> None:
             raise OSError("no engine")
 
     game.before = fail
-    code, _, err = game("--write")
+    code, out, err = game("--write")
     assert code == 6
     assert "no engine" in err
+    assert out.index("Backup of") < out.index("is as before") < out.index("was created")
     assert game.ini.read_bytes() == START
 
 
@@ -283,7 +327,7 @@ def test_a_later_change_is_not_overwritten(game: Game) -> None:
     game.before = edit
     code, _, err = game("--write")
     assert code == 6
-    assert "was not restored: " in err
+    assert "was not restored" in err
     assert game.ini.read_bytes() == b"[New]\n"
 
 
@@ -348,14 +392,21 @@ def test_a_file_that_cannot_be_restored(game: Game) -> None:
         {"settings": {}},
         {"settings": {**BASE, "SceneImportSettings": 1}},
         {"pipelines": [1]},
-        {"has_asset": "yes"},
+        {"asset": "yes"},
+        {"defaults": None},
         {"diagnosis": []},
         {"diagnosis": [["key"]]},
         {"diagnosis": None},
     ],
 )
 def test_odd_answers_are_refused(change: dict[str, Any]) -> None:
-    good = {"settings": BASE, "pipelines": [], "has_asset": True, "diagnosis": [["a", "OK"]]}
+    good = {
+        "settings": BASE,
+        "defaults": BASE,
+        "pipelines": [],
+        "asset": "ready",
+        "diagnosis": [["a", "OK"]],
+    }
     assert project_setup.read_state(good) is not None
     assert project_setup.read_state({**good, **change}) is None
     assert project_setup.read_state([]) is None

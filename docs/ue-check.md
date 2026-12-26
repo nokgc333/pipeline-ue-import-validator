@@ -43,8 +43,10 @@ The command `setup`, which came after 0.4.0, was tried in new projects on the sa
   too many triangles was stopped, and a good one was imported. A second run changed nothing;
 - `setup --remove --write` emptied all 11 lists of the pipeline and left the asset;
 - in a project that was set up by hand, there was nothing to change;
-- a read-only settings file, and a copy of the settings below `Saved/Config` that was put there for the test, were
-  refused without a change.
+- a read-only settings file, and other lists in `Saved/Config` or `Config/UserEngine.ini` that were put there for the
+  test, were refused without a change of the lists;
+- the engine itself changed line endings and added a section for its Android file server to `DefaultEngine.ini` of a
+  new project. It did the same without this tool.
 
 ## Differences from what was expected
 

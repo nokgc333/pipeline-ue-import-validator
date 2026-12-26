@@ -86,7 +86,8 @@ Use release 0.4.0 or later: in UE 5.5, the self-diagnosis of 0.3.0 reports a pro
    pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
    ```
 
-   It only shows what it would do. With `--write`, it creates the pipeline asset, makes it the last pipeline of every
+   It only shows what it would do, although the engine itself may add other settings to `Config/DefaultEngine.ini`, as at
+   every start. With `--write`, it creates the pipeline asset, makes it the last pipeline of every
    list in `Config/DefaultEngine.ini`, and runs the self-diagnosis. If that fails, it puts the old settings file back.
    Then submit both files. The command is not part of release 0.4.0.
 

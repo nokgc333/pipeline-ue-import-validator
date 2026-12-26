@@ -84,7 +84,8 @@ UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した�
    pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
    ```
 
-   このままでは、何を変えるかを表示するだけ。`--write` を付けると、パイプラインのアセットを作り、
+   このままでは、何を変えるかを表示するだけ（エンジン自身が `Config/DefaultEngine.ini` に別の設定を足すことはある。
+   これは普段の起動でも起きる）。`--write` を付けると、パイプラインのアセットを作り、
    `Config/DefaultEngine.ini` の全ての並びの最後に置き、自己診断を行う。うまくいかなければ、設定ファイルを元に戻す。
    終わったら、2つのファイルを提出する。0.4.0には、まだ入っていない。
 

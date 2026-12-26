@@ -33,11 +33,11 @@ from .project_setup import (
     SETUP_SCRIPT,
     ProjectState,
     SetupError,
-    apply,
     check_result,
     make_plan,
-    read_file,
     read_state,
+    restore,
+    write_plan,
 )
 from .resolution import is_excluded, ruleset_exclusions, size_conflicts
 from .settings import DISABLE_VARIABLE, LimitValues, limit_key
@@ -83,6 +83,10 @@ _SETUP: dict[str, dict[Language, str]] = {
     "restored": {
         "en": "The setup did not work, so {file} is as before.",
         "ja": "うまく設定できなかったので、{file}を元に戻しました。",
+    },
+    "kept": {
+        "en": "{asset} was created and stays. The next setup uses it.",
+        "ja": "作成した{asset}は残っています。次のsetupで使います。",
     },
     "backup": {"en": "Backup of the old file: {backup}", "ja": "元のファイルの控え: {backup}"},
     "done": {
@@ -268,7 +272,8 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
         ]
         _write(sys.stdout, [printable(line, None) for line in found])
 
-    read_file(project)  # find out before the slow start whether it can be changed
+    if os.environ.get(DISABLE_VARIABLE) == "1":
+        _write(sys.stderr, [notice("disabled", language, detail=DISABLE_VARIABLE)])
     state = ask(arguments.write and not remove)
     if not remove:
         show(*state.lines())
@@ -285,13 +290,26 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
     if not arguments.write:
         show("plan")
         return ExitCode.PASS
-    backup, problems = apply(project, plan, lambda: check_result(ask(False), remove=remove))
-    if backup is not None:
-        show("backup", backup=backup)
+    problems: list[str] | None = None  # None until the engine has answered again
+    written = False
+    try:
+        if plan.lists:
+            backup = write_plan(project, plan)
+            written = True
+            if backup is not None:
+                show("backup", backup=backup)  # before the slow start, which somebody may stop
+        problems = check_result(ask(False), remove=remove)
+    finally:
+        if problems != []:
+            show(*(problems or []))
+            if written:
+                restore(project, plan)
+                show("restored")
+            if plan.creates_asset:
+                show("kept")
     if problems:
-        show(*problems, "restored")
         return ExitCode.NOT_CHECKED
-    show("done", *(["unused"] if remove and state.has_asset else []))
+    show("done", *(["unused"] if remove and state.asset == "ready" else []))
     return ExitCode.PASS
 
 

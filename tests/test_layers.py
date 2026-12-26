@@ -108,6 +108,7 @@ CREATING = "project_state.py"
 CREATING_CALLS = {
     "create_asset",
     "does_asset_exist",
+    "engine_config_dir",
     "export_text",
     "load_object",
     "problems",

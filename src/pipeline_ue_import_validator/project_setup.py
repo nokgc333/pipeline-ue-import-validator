@@ -6,13 +6,12 @@ change that cannot be written afterwards.
 
 import os
 import shutil
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .unreal_ini import change_pipelines, pipeline_stacks, read_settings, settings_in, with_settings
+from .unreal_ini import change_pipelines, pipeline_stacks, settings_in, with_settings
 
 SETUP_SCRIPT = "set_up_project_for_uiv.py"
 FOLDER = "/Game/PipelineUeImportValidator"
@@ -22,6 +21,7 @@ ASSET_FILE = f"Content/PipelineUeImportValidator/{NAME}.uasset"
 KEYS = {"ContentImportSettings": "Import Content", "SceneImportSettings": "Import Into Level"}
 SETTINGS_FILE = "Config/DefaultEngine.ini"
 _BACKUPS = "Saved/PipelineUeImportValidator"
+ASSETS = ("ready", "missing", "other")
 _GATE = ("no gate", "no stacks")  # what the setup itself repairs
 
 
@@ -34,9 +34,14 @@ class ProjectState:
     """Hold what the engine says about the project."""
 
     settings: dict[str, str]  # the values that the editor uses now
+    defaults: dict[str, str]  # the values that come with the engine
     pipelines: tuple[str, ...]  # pipelines of this tool in the lists
-    has_asset: bool
+    asset: str  # what is at the path of the pipeline asset, one of ASSETS
     diagnosis: tuple[tuple[str, str], ...]
+
+    def known(self) -> set[str]:
+        """Return the paths that belong to this tool, also after its asset was deleted."""
+        return {*self.pipelines, *([] if self.asset == "other" else [PIPELINE])}
 
     def lines(self) -> list[str]:
         """Return the lines of the self-diagnosis without those that the setup changes."""
@@ -54,18 +59,20 @@ def read_state(data: Any) -> ProjectState | None:
     try:
         state = ProjectState(
             {key: data["settings"][key] for key in KEYS},
+            {key: data["defaults"].get(key, "") for key in KEYS},
             tuple(data["pipelines"]),
-            data["has_asset"],
+            data["asset"],
             tuple((key, line) for key, line in data["diagnosis"]),
         )
-    except (TypeError, KeyError, ValueError):
+    except (TypeError, KeyError, ValueError, AttributeError):
         return None
     texts = [
         *state.settings.values(),
+        *state.defaults.values(),
         *state.pipelines,
         *(t for pair in state.diagnosis for t in pair),
     ]
-    valid = all(isinstance(text, str) for text in texts) and isinstance(state.has_asset, bool)
+    valid = all(isinstance(text, str) for text in texts) and state.asset in ASSETS
     return state if valid and state.diagnosis else None
 
 
@@ -88,25 +95,29 @@ def _inside(project: Path, name: str) -> Path:
 
 
 def read_file(project: Path) -> bytes | None:
-    """Return the settings file, or None if there is none; refuse one that cannot be changed."""
+    """Return the settings file, or None if there is none."""
     path = _inside(project, SETTINGS_FILE)
     try:
-        data = path.read_bytes()
+        return path.read_bytes()
     except FileNotFoundError:
         return None
     except OSError as error:
         raise SetupError(f"{SETTINGS_FILE} cannot be read: {error}") from None
-    if not os.access(path, os.W_OK):
+
+
+def check_writable(project: Path) -> None:
+    """Refuse a read-only file, which most often waits for a check-out."""
+    path = _inside(project, SETTINGS_FILE)
+    if path.exists() and not os.access(path, os.W_OK):
         raise SetupError(
             f"{SETTINGS_FILE} is read-only; check it out in your version control first"
         )
-    return data
 
 
 def make_plan(project: Path, state: ProjectState, *, remove: bool) -> Plan:
     """Work out the new settings file without changing anything."""
     original = read_file(project)
-    known = {*state.pipelines, PIPELINE}
+    known = state.known()
     # A pipeline that somebody created by hand works as well; two of them would check twice.
     last = PIPELINE if PIPELINE in state.pipelines else next(iter(state.pipelines), PIPELINE)
     values, count = {}, 0
@@ -115,10 +126,14 @@ def make_plan(project: Path, state: ProjectState, *, remove: bool) -> Plan:
         for key, effective in state.settings.items():
             text = current.get(key.lower())
             if text is None:
-                _refuse_personal_settings(project, key)
-                text = effective
-            elif pipeline_stacks(text) != pipeline_stacks(effective):
-                raise SetupError(_personal(key))
+                text = state.defaults[key]
+            # Never turn the settings of one person or one computer into those of the project.
+            if pipeline_stacks(text) != pipeline_stacks(effective):
+                raise SetupError(
+                    f"the editor uses other values of {key} than the project. In the project "
+                    "settings under Engine > Interchange, click Set as Default or Reset to "
+                    "Defaults, or look for the key in other Engine.ini files"
+                )
             text, lists = change_pipelines(text, known, None if remove else last)
             count += lists
             if lists:
@@ -129,27 +144,15 @@ def make_plan(project: Path, state: ProjectState, *, remove: bool) -> Plan:
             f"the Interchange settings in {SETTINGS_FILE} cannot be changed safely ({error}); "
             "follow the steps by hand"
         ) from None
-    creates = not remove and last == PIPELINE and not state.has_asset
+    creates = not remove and last == PIPELINE and state.asset != "ready"
+    if creates and state.asset == "other":
+        raise SetupError(f"{PIPELINE} exists, but it is not a pipeline of this tool")
     return Plan(original, changed, count, creates)
-
-
-def _personal(key: str) -> str:
-    return (
-        f"the editor uses other values of {key} than {SETTINGS_FILE}. In the project settings "
-        "under Engine > Interchange, click Set as Default or Reset to Defaults first"
-    )
-
-
-def _refuse_personal_settings(project: Path, key: str) -> None:
-    """Do not turn the settings of one person into those of the whole project."""
-    for path in (project / "Saved" / "Config").glob("*/Engine.ini"):
-        if key.lower() in read_settings(path):
-            raise SetupError(_personal(key))
 
 
 def check_result(state: ProjectState, *, remove: bool) -> list[str]:
     """Return what is still wrong after the change, from the values that the editor uses."""
-    known = {*state.pipelines, PIPELINE}
+    known = state.known()
     problems = [] if remove else state.problems(with_gate=True)
     for key, text in state.settings.items():
         try:
@@ -174,13 +177,9 @@ def _replace(path: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def apply(
-    project: Path, plan: Plan, verify: Callable[[], list[str]]
-) -> tuple[Path | None, list[str]]:
-    """Write the plan, and take it back if ``verify`` finds a problem or fails.
-
-    Return the backup, if there was a file, and the problems.
-    """
+def write_plan(project: Path, plan: Plan) -> Path | None:
+    """Write the new settings file, and return the backup if there was an old one."""
+    check_writable(project)
     path, folder = _inside(project, SETTINGS_FILE), _inside(project, _BACKUPS)
     try:
         backup = None
@@ -192,24 +191,18 @@ def apply(
         _replace(path, plan.changed)
     except OSError as error:
         raise SetupError(f"{SETTINGS_FILE} could not be written: {error}") from None
-    try:
-        problems = verify()
-    except BaseException:
-        _restore(path, plan, backup)
-        raise
-    if problems:
-        _restore(path, plan, backup)
-    return backup, problems
+    return backup
 
 
-def _restore(path: Path, plan: Plan, backup: Path | None) -> None:
+def restore(project: Path, plan: Plan) -> None:
     """Put the old file back, unless something else has changed it in the meantime."""
+    path = _inside(project, SETTINGS_FILE)
     try:
         if path.read_bytes() != plan.changed:
-            raise SetupError(f"{SETTINGS_FILE} has changed again and was not restored: {backup}")
+            raise SetupError(f"{SETTINGS_FILE} has changed again, so it was not restored")
         if plan.original is None:
             path.unlink()
         else:
             _replace(path, plan.original)
     except OSError as error:
-        raise SetupError(f"{SETTINGS_FILE} could not be restored ({error}): {backup}") from None
+        raise SetupError(f"{SETTINGS_FILE} could not be restored: {error}") from None

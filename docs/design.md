@@ -278,11 +278,13 @@ project settings, and only with `--write`:
 - the text of `Config/DefaultEngine.ini` is changed in place. Only the entries of the lists `Pipelines` change; the new
   value is read again and compared with what was wanted. A key with an operator, a second value or an unknown format is
   refused. The engine never writes this file for the tool;
-- values that only one person uses are never made the settings of the project. They are found because the editor uses
-  other lists than the file, or because `Saved/Config` has the same key;
+- values that only one person or one computer uses are never made the settings of the project. If the file has no value,
+  the one of the engine's `BaseEngine.ini` is taken. If the editor uses other lists than that, nothing is changed.
+  A file for another platform, such as `Config/Windows/WindowsEngine.ini`, is not noticed;
 - a pipeline asset that somebody made by hand is used instead of a new one, since two would check everything twice;
 - the old file is kept in `Saved/PipelineUeImportValidator`. It comes back if the engine fails or reports a problem,
-  unless the file has changed again. A created asset stays, because the tool deletes no asset;
+  unless the file has changed again or the command itself is killed; the path of the old file is therefore shown before
+  the second start. A created asset stays, because the tool deletes no asset;
 - an open editor cannot be detected. It keeps the old settings, and *Set as Default* in it would write them back.
 
 ### IF-004: Unreal integration

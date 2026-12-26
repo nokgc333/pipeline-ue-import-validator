@@ -404,6 +404,7 @@ def make_module(project: Path) -> tuple[ModuleType, list[tuple[str, str]]]:
             lambda path: f"{project}/" if path == "../../project/" else path
         ),
     }
+    functions["engine_config_dir"] = staticmethod(lambda: str(module.engine_config))
     paths = type("Paths", (), functions)
     entries: dict[str, object] = {"Paths": paths, "uclass": _same, "ufunction": _same}
     entries["get_editor_subsystem"] = subsystems.get
