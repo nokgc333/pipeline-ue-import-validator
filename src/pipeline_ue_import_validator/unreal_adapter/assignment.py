@@ -1,4 +1,4 @@
-"""Give new assets their correct names. Not verified in a real engine yet.
+"""Give new assets their correct names. Tried in UE 5.5.4 only.
 
 The engine does not tell a pipeline whether it runs for a reimport. If the folder already has an
 asset from a similar source file, it may be one. The engine then restores the name of the existing

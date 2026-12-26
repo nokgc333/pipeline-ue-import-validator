@@ -1,6 +1,6 @@
 """Read and disable the nodes that Interchange prepared for one source file.
 
-Function names follow the UE 5.5 Python reference and are not verified in a real engine.
+Function names follow the UE 5.5 Python reference and were tried in UE 5.5.4 only.
 """
 
 from collections.abc import Iterator, Sequence

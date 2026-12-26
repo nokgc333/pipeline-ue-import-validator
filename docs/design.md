@@ -21,16 +21,15 @@ The deliverables are a Python package, CLI, and content-only Unreal Editor plugi
 
 ## Verification status
 
-Nothing has been verified in Unreal Engine 5.4 or later. The target is UE 5.4+ in the editor; compatibility must name only verified versions.
-UE 5.1 source and documentation were read; this is not target-engine execution evidence.
+Only UE 5.5.4 on a Mac has been tried; [ue-check.md](ue-check.md) has the results. The target is UE 5.4+ in the editor; compatibility must name only verified versions.
+The list below came from UE 5.1 source and documentation, before that trial.
 
 - UE 5.1 source exposes Python pre-creation hooks and skips disabled factory nodes.
 - Documentation labeled 5.8 describes hooks and mesh facts; names differ from 5.1.
 - UE 5.1 source runs on-save validation **after the save**. It does not block saves.
   The tool therefore reports on save and rejects editor submission instead of blocking saves.
 - UE 5.1 source invokes pre-submit validation; actual submission rejection remains unverified.
-- Documentation labeled 5.9 lists Python 3.11.8; the target engine's Python is unverified.
-- Pre-creation measurement units, default FBX routing, and name assignment remain unverified.
+- Documentation labeled 5.9 lists Python 3.11.8. UE 5.5.4 has the same version.
 
 The requirements record a successful configuration example read and `doctor` check
 with `pipeline-init` 1.0.1. This does not establish Unreal integration compatibility.
@@ -38,7 +37,7 @@ with `pipeline-init` 1.0.1. This does not establish Unreal integration compatibi
 ## Context
 
 Technical artists manage limits and approved exceptions in project configuration.
-Artists receive feedback through standard editor notifications and the message log.
+Artists see the editor's own notification of a failed import, and the reason in the Output Log.
 Rules share the existing `pipeline-init` configuration rather than a separate rule file.
 Python 3.11+ is required; the only runtime dependency is `pipeline-init>=1.0.1,<2`.
 Core and CLI targets are Windows 11, macOS 14+, and Ubuntu 22.04+. Python Editor Script Plugin, Interchange, and Data Validation must be enabled.
@@ -68,7 +67,7 @@ The core must use only the standard library and know no UE objects, files, or `p
 `Limits` contains resolved limits; `Finding` carries rule, severity, path, and message data.
 `Verdict` contains findings and `pass`, `block`, or `undetermined`.
 The adapter must remain thin and hold no state across imports.
-Python callbacks are assumed to run on the game thread; this needs real-engine confirmation.
+Python callbacks are assumed to run on the game thread. Nothing in UE 5.5.4 contradicted this, but it was not measured.
 
 ## Import flow
 
@@ -230,7 +229,8 @@ Unknown keys remain errors even with a newer minor. UIV-X002 severity comes from
 Use `pipeline-report` version `"1.0"` unchanged; add no fields. Set `tool` to `pipeline-ue-import-validator` and `baselined` to `false`.
 Convert `/Game/Props/SM_Tree` to `Content/Props/SM_Tree.uasset`. Put source location, measurements, and limits in `message` and `suggestion`.
 JSON messages are always English; editor language follows `PIPELINE_INIT_LANG` (English/Japanese).
-FR-011: show one notification per import, the first three findings and total, plus the message log.
+FR-011 also asks for one notification per import with the first three findings and the total, and for the message log.
+Neither exists yet: UE 5.5.4 offers Python no function for them, but shows its own notification of a failed import.
 Messages must state target, violation, measurement, limit, and remedy, with `ERROR`/`WARNING` text.
 Escape unprintable characters in names, and show at most 100 characters of each; never cut a suggested name.
 Shorten sizes without making a violation look equal to its limit. Say "at least" when only polygons are known.
@@ -305,7 +305,7 @@ After creation (`unreal_adapter/validator.py`, connected by `unreal_adapter/star
   Allow a larger size for its folder with an override;
 - cannot count collisions while the game plays in the editor, so validating a mesh then gives UIV-X002;
 - with Nanite, counts `NaniteTriangles`, because the ordinary count belongs to the reduced fallback mesh.
-  Skeletal meshes have a Nanite setting since UE 5.5. Whether they have this tag is not verified; without it, the
+  Skeletal meshes have a Nanite setting since UE 5.5. They have this tag in UE 5.5.4; without it, the
   count becomes UIV-X002;
 - a measurement that failed becomes UIV-X002. Zero triangles, zero LODs and negative counts are failures, not values;
 - writes one report for each asset with findings, because the notification arrives for each asset separately;
@@ -380,8 +380,6 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 
 ## Open questions to settle on a real engine
 
-Confirm hook names/arguments, node disabling, FBX routing, and pipeline installation steps.
-Confirm bundled Python compatibility, measurement units/counts, and post-import callback coverage.
-Confirm save notifications, editor submission rejection, localized UI, reimport safety, and disable recovery.
-Confirm assigned names preserve material references and satisfy TC-112; measure import overhead.
+Confirm save notifications with an asset saved by hand, and editor submission rejection.
+Confirm UE 5.4, versions after 5.5, Windows, and production assets with textures and several LODs.
 If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Not verified in a real engine.
+Accepted. Verified in [UE 5.5.4](../ue-check.md) only.
 
 ## Context
 

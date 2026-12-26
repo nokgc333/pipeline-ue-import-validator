@@ -1,6 +1,6 @@
 """Measure assets that exist. Nothing here changes or deletes an asset.
 
-Function names follow the UE 5.5 Python reference and are not verified in a real engine.
+Function names follow the UE 5.5 Python reference and were tried in UE 5.5.4 only.
 """
 
 import re

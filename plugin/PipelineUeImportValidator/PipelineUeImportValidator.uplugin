@@ -3,7 +3,7 @@
   "Version": 0,
   "VersionName": "0.0.0",
   "FriendlyName": "Pipeline Import Validator",
-  "Description": "Checks each asset at import against the limits in pipeline.toml. Not verified in a real engine yet.",
+  "Description": "Checks each asset at import against the limits in pipeline.toml. Tried in UE 5.5.4 only.",
   "Category": "Importers",
   "CreatedBy": "Naoki Kaneko",
   "CreatedByURL": "https://github.com/nokgc333/pipeline-ue-import-validator",

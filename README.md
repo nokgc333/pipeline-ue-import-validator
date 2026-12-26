@@ -5,15 +5,15 @@ English | [日本語](https://github.com/nokgc333/pipeline-ue-import-validator/b
 ![CI](https://github.com/nokgc333/pipeline-ue-import-validator/actions/workflows/ci.yml/badge.svg)
 
 Checks one asset at the moment it is imported into Unreal Engine, stops the import when it breaks a rule, and explains why.
-**The Unreal Engine part has only been tested against a fake engine. Nothing has been verified in Unreal Engine 5.4 or later.**
+**The Unreal Engine part has been tried in one version only, UE 5.5.4 on a Mac. [The results](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/ue-check.md) list what is still open.**
 
 ![Terminal output of check-facts for the violation examples: each line has the measured value, the limit and the remedy](https://raw.githubusercontent.com/nokgc333/pipeline-ue-import-validator/main/docs/images/examples.svg)
 
 ## Status
 
 0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
-The part that runs inside the editor is written, but it has never run in a real one, and its installation steps are
-a draft. Do not rely on it to stop imports.
+The part that runs inside the editor stops imports in UE 5.5.4. UE 5.4, later versions, Windows and submitting from
+the editor have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -29,7 +29,7 @@ uv run pipeline-ue-import-validator check-facts examples/violations.json --proje
 
 It judges the assets described in [examples/violations.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/violations.json) and exits with 1.
 [examples/passing.json](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/passing.json) has assets that pass.
-Messages follow the system language, English or Japanese. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
+Messages are in English or Japanese. The command follows the system, and the editor part follows the editor. Set `PIPELINE_INIT_LANG` to `en` or `ja` to choose.
 
 To use the command in your own project, install it with `uv tool install pipeline-ue-import-validator`.
 The settings below also need the `pipeline-init` command: `uv tool install pipeline-init`.
@@ -52,7 +52,6 @@ The settings below also need the `pipeline-init` command: `uv tool install pipel
 
 ## In Unreal Engine
 
-This is what the editor part is written to do. None of it is verified in a real engine yet.
 It works only with the plugin, and only after you make its pipeline the last one in every Interchange pipeline stack.
 
 - **Before creation:** a source file creates no assets if an error can already be proven, such as too many triangles
@@ -65,21 +64,29 @@ It works only with the plugin, and only after you make its pipeline the last one
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
-Editor notifications and the message log are not supported yet.
+The editor itself shows a notification when an import fails. The reason is in the Output Log, not in the message log.
 
-### Installation (draft)
+### Installation
 
-The plugin needs UE 5.4 or later. These steps come from the documentation of UE 5.5 and the source of UE 5.1. **Nobody has tried them in a real editor.**
+The plugin needs UE 5.4 or later. These steps were tried in UE 5.5.4: the asset, one of the lists and *Set as Default*
+by hand in a Japanese editor, and all lists with the self-diagnosis in a project that a script had set up.
+
+**With release 0.3.0, the self-diagnosis reports a problem with glTF files in UE 5.5 that no setting can solve**, and the
+editor part may show English messages in a Japanese editor. Both are fixed for the next release.
 
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
 2. Unpack it into the `Plugins` folder of the Unreal project and start the editor.
-3. Create an *Interchange Python Pipeline* asset, and choose `ImportValidatorPipeline` as its Python class.
-4. In the project settings, under Interchange, add that asset as the last pipeline of every stack, for content and for
-   levels.
-5. If the engine does not use Interchange for FBX files, add `Interchange.FeatureFlags.Import.FBX=1` under
-   `[SystemSettings]` in `Config/DefaultEngine.ini`. It is off in UE 5.1.
-6. Restart the editor and run this in its Python console. Every line must start with `OK`; the others say what to do.
+3. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group, choose
+   `ImportValidatorPipeline` as its class, and save it.
+4. In the project settings, under *Engine > Interchange*, add that asset as the last pipeline of every list. Every stack
+   under *Import Content* and *Import Into Level* has the list `Pipelines`, and one more for each entry of
+   `Per Translator Pipelines`. UE 5.5.4 has 11 lists in total.
+5. Click *Set as Default* on the same page. Otherwise the change is saved only for you, and the self-diagnosis does not
+   see it.
+6. If the engine does not use Interchange for FBX files, add `Interchange.FeatureFlags.Import.FBX=1` under
+   `[SystemSettings]` in `Config/DefaultEngine.ini`. It is on in UE 5.5.4 and off in UE 5.1.
+7. Restart the editor and run this in its Python console. Every line must start with `OK`; the others say what to do.
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose

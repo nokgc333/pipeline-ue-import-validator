@@ -1,4 +1,4 @@
-"""Stop an import before any asset is created. Not verified in a real engine yet."""
+"""Stop an import before any asset is created. Tried in UE 5.5.4 only."""
 
 from typing import Any
 

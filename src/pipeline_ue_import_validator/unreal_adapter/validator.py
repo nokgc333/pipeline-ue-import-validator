@@ -1,4 +1,4 @@
-"""Check assets after an import and in Data Validation. Not verified in a real engine yet."""
+"""Check assets after an import and in Data Validation. Tried in UE 5.5.4 only."""
 
 from typing import Any
 

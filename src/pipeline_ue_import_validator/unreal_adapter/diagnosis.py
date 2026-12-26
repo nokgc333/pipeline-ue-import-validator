@@ -1,4 +1,4 @@
-"""Tell whether the checks really work in this project. Not verified in a real engine yet.
+"""Tell whether the checks really work in this project. Tried in UE 5.5.4 only.
 
 The engine does not offer the Interchange project settings to Python, so the pipeline stacks are
 read from the project's ``DefaultEngine.ini``. Whatever cannot be confirmed counts as a problem.
