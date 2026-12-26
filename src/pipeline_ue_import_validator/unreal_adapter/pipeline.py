@@ -1,15 +1,20 @@
 """Stop an import before any asset is created. Not verified in a real engine yet."""
 
-import os
 from typing import Any
 
 import unreal
 
 from ..core.model import Outcome
 from ..evaluation import evaluate
-from ..messages import Language, notice, printable, resolve_language
+from ..messages import Language, notice, printable
 from .assignment import assign_names, judge_names
-from .host import disabled, load_project_configuration, log_problem, show_and_record
+from .host import (
+    disabled,
+    load_project_configuration,
+    log_problem,
+    message_language,
+    show_and_record,
+)
 from .nodes import base_name, collect, disable_all
 
 
@@ -21,7 +26,7 @@ class ImportValidatorPipeline(unreal.InterchangePythonPipelineBase):
     def scripted_execute_pipeline(
         self, base_node_container: Any, source_datas: Any, content_base_path: str
     ) -> None:
-        language = resolve_language(os.environ)
+        language = message_language()
         if disabled(language):
             return
         files: list[str] = []

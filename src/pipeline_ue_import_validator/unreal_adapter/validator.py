@@ -1,16 +1,21 @@
 """Check assets after an import and in Data Validation. Not verified in a real engine yet."""
 
-import os
 from typing import Any
 
 import unreal
 
 from ..core.model import AssetFacts, Outcome, Severity, Verdict
 from ..evaluation import Configuration, evaluate, is_checked
-from ..messages import format_line, notice, printable, resolve_language
+from ..messages import format_line, notice, printable
 from ..resolution import is_excluded
 from .assets import identify, measure
-from .host import load_project_configuration, log_problem, problem_line, show_and_record
+from .host import (
+    load_project_configuration,
+    log_problem,
+    message_language,
+    problem_line,
+    show_and_record,
+)
 
 
 def _identify(asset: Any) -> tuple[Configuration, AssetFacts] | None:
@@ -41,7 +46,7 @@ def on_asset_post_import(_factory: Any, asset: Any) -> None:
     """
     if asset is None:
         return
-    language = resolve_language(os.environ)
+    language = message_language()
     try:
         judged = _judge(asset)
         if judged is None:
@@ -69,7 +74,7 @@ class ImportedAssetValidator(unreal.EditorValidatorBase):
 
     @unreal.ufunction(override=True)
     def k2_validate_loaded_asset(self, asset: Any) -> Any:
-        language = resolve_language(os.environ)
+        language = message_language()
         try:
             judged = _judge(asset)
         except Exception as error:

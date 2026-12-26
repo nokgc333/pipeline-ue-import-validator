@@ -195,6 +195,24 @@ def test_disabled_checks(diagnose: Diagnose, monkeypatch: pytest.MonkeyPatch) ->
     assert result is False and "disabled" in problems(lines)[0]
 
 
+@pytest.mark.parametrize(("editor", "japanese"), [("ja", True), ("ja-JP", True), ("fr", False)])
+def test_the_language_of_the_editor_is_used(
+    diagnose: Diagnose, monkeypatch: pytest.MonkeyPatch, editor: str, japanese: bool
+) -> None:
+    """The launcher starts the editor without LANG on a Mac (seen in UE 5.5.4)."""
+    register()
+    monkeypatch.delenv("PIPELINE_INIT_LANG")
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8" if japanese else "ja_JP.UTF-8")
+    library = fake.InternationalizationLibrary
+    monkeypatch.setattr(library, "get_current_language", lambda: editor)
+    assert ("接続済み" in "\n".join(diagnose()[1])) is japanese
+    monkeypatch.setenv("PIPELINE_INIT_LANG", "en" if japanese else "ja")
+    assert ("接続済み" in "\n".join(diagnose()[1])) is not japanese
+    monkeypatch.delenv("PIPELINE_INIT_LANG")
+    monkeypatch.delattr(library, "get_current_language")  # never stops the checks
+    assert ("接続済み" in "\n".join(diagnose()[1])) is not japanese
+
+
 def test_japanese(diagnose: Diagnose, monkeypatch: pytest.MonkeyPatch, project: Path) -> None:
     monkeypatch.setenv("PIPELINE_INIT_LANG", "ja")
     (project / "Config/DefaultEngine.ini").unlink()
