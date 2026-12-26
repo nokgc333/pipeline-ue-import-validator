@@ -15,6 +15,7 @@ NAME = "PipelineUeImportValidator"
 SOURCE = ROOT / "plugin" / NAME
 PACKAGE = ROOT / "src" / "pipeline_ue_import_validator"
 PYTHON = "Content/Python"
+SCRIPTS = ("init_unreal.py", "check_saved_assets_for_uiv.py", "set_up_project_for_uiv.py")
 SUPPORTED = ((1, 0, 1), (2,))  # the same range as in pyproject.toml
 
 
@@ -60,7 +61,7 @@ def plugin_files() -> dict[str, bytes]:
     """Return every file of the plugin by its path inside the plugin folder."""
     files = {f"{NAME}.uplugin": descriptor(package_version())}
     files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
-    for script in ("init_unreal.py", "check_saved_assets_for_uiv.py"):
+    for script in SCRIPTS:
         files[f"{PYTHON}/{script}"] = (SOURCE / PYTHON / script).read_bytes()
     for file in PACKAGE.rglob("*"):
         if file.suffix == ".py" or file.name == "py.typed":  # no caches or stray files

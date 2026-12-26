@@ -103,6 +103,18 @@ ENGINE_CALLS = {
 PYTHON_CALLS = {"compile", "format_exception", "normcase", "normpath", "now", "python_version"}
 PYTHON_CALLS |= {"dumps", "loads", "read_text", "write_text"}  # the request and its answer
 PYTHON_CALLS |= {name for kind in (str, list, dict, re.Pattern, re.Match) for name in dir(kind)}
+# Only this file creates an asset, under a name that is still free.
+CREATING = "project_state.py"
+CREATING_CALLS = {
+    "create_asset",
+    "does_asset_exist",
+    "engine_config_dir",
+    "export_text",
+    "load_object",
+    "problems",
+    "save_loaded_asset",
+    "set_editor_property",
+}
 CHANGING = re.compile(r"(set|add|remove|delete|rename|save|move|duplicate|replace|check_?out)_\w+")
 
 
@@ -154,4 +166,7 @@ def test_calls_that_change_assets_are_found(source: str) -> None:
 def test_the_adapter_never_changes_existing_assets() -> None:
     files = list((PACKAGE / "unreal_adapter").glob("*.py"))
     assert len(files) > 5
-    assert unknown_calls("\n".join(file.read_text(encoding="utf-8") for file in files)) == set()
+    texts = {file.name: file.read_text(encoding="utf-8") for file in files}
+    assert unknown_calls("\n".join(texts.values())) == CREATING_CALLS
+    del texts[CREATING]
+    assert unknown_calls("\n".join(texts.values())) == set()

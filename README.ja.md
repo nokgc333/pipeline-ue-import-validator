@@ -71,22 +71,41 @@ Windowsでは、先に環境変数 `PIPELINE_INIT_LANG` を `ja` にしてから
 
 ### 導入
 
-UE 5.4以上が要る。この手順は、UE 5.5.4で試した。アセットの作成、並びの1つへの追加、「デフォルトとして設定」は、
-日本語表示のエディターで手で行った。全ての並びと自己診断は、スクリプトで用意したプロジェクトで確かめた。
+UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した。手で設定する手順も同じ版で試し、アセットの作成、
+並びの1つへの追加、「デフォルトとして設定」を、日本語表示のエディターで行った。
 
 0.4.0以上を使う。0.3.0の自己診断は、UE 5.5では、どの設定でも直せない問題を報告する。
 
 1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開し、エディターを起動する。
-3. コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
+3. 下の「設定」を `pipeline.toml` に書き、エディターを閉じてから、`setup` コマンドを実行する。
+
+   ```sh
+   pipeline-ue-import-validator setup --project PATH --editor PATH/TO/UnrealEditor-Cmd
+   ```
+
+   このままでは、何を変えるかを表示するだけ（エンジン自身が `Config/DefaultEngine.ini` に別の設定を足すことはある。
+   これは普段の起動でも起きる）。`--write` を付けると、パイプラインのアセットを作り、
+   `Config/DefaultEngine.ini` の全ての並びの最後に置き、自己診断を行う。うまくいかなければ、設定ファイルを元に戻す。
+   終わったら、2つのファイルを提出する。0.4.0には、まだ入っていない。
+
+`setup` は、並びが増えたときなど、いつでも実行し直せる。`setup --remove --write` は、全ての並びからパイプラインを外す。
+アセットは消さない。エンジンの並びはプロジェクトに写されるので、その後エンジン側で並びが変わっても反映されない。
+手で設定した場合も同じ。
+
+#### 手で設定する場合
+
+上の3の代わりに、次を行う。
+
+1. コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
    クラスに `ImportValidatorPipeline` を選び、できたアセットを保存する。
-4. プロジェクト設定の「エンジン > 交換」（英語では *Interchange*）で、全ての並びの最後に、そのアセットを足す。
+2. プロジェクト設定の「エンジン > 交換」（英語では *Interchange*）で、全ての並びの最後に、そのアセットを足す。
    *Import Content* と *Import Into Level* のどのスタックにも `Pipelines` の並びがあり、`Per Translator Pipelines` の
    項目ごとにもう1つずつある。UE 5.5.4では、合わせて11個になる。
-5. 同じ画面の「デフォルトとして設定」を押す。押さないと、変更は自分の分にしか保存されず、自己診断からも見えない。
-6. エンジンがFBXの取り込みにInterchangeを使わない場合は、`Config/DefaultEngine.ini` の `[SystemSettings]` に
+3. 同じ画面の「デフォルトとして設定」を押す。押さないと、変更は自分の分にしか保存されず、自己診断からも見えない。
+4. エンジンがFBXの取り込みにInterchangeを使わない場合は、`Config/DefaultEngine.ini` の `[SystemSettings]` に
    `Interchange.FeatureFlags.Import.FBX=1` を足す。UE 5.5.4では既定で使い、UE 5.1では使わない。
-7. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。それ以外の行には、直し方が出る。
+5. エディターを再起動し、Pythonのコンソールで次を実行する。全ての行が `OK` で始まればよい。それ以外の行には、直し方が出る。
 
 ```python
 from pipeline_ue_import_validator.unreal_adapter.diagnosis import diagnose
@@ -95,7 +114,7 @@ diagnose()
 ```
 
 検査を止めるには、環境変数 `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1` を付けてエディターを起動する。
-プラグインを外すときは、先に全ての並びからアセットを外す。UE 5.1のソースでは、読み込めないパイプラインが並びに残っていると、
+プラグインを外すときは、先に全ての並びからアセットを外す（`setup --remove --write` でもよい）。UE 5.1のソースでは、読み込めないパイプラインが並びに残っていると、
 取り込みのときにエディターが落ちることがある。
 
 ### コミットの前の検査
@@ -144,16 +163,16 @@ max_size = 4096
 | コマンド | 用途 |
 |----------|------|
 | `pipeline-ue-import-validator config [PATH]` | 有効な設定を表示する |
+| `pipeline-ue-import-validator setup --editor PATH [--project PATH] [--write] [--remove] [--timeout SECONDS]` | Unrealのプロジェクトで検査が働くように設定する |
 | `pipeline-ue-import-validator check-assets (--staged \| FILE...) --editor PATH [--project PATH] [--timeout SECONDS]` | 保存済みのアセットをUnreal Engineで検査する |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | JSONに書いたアセットを判定する |
 
-終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー、6 `check-assets` で検査できなかったアセットがある。
+終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー、6 `check-assets` で検査できなかったアセットがあるか、`setup` がうまくいかなかった。
 警告・判定できない規則・検査していないアセットは、表示したうえで0で終わる。
 
 ## 予定
 
 - UE 5.4、Windows、Perforce、実際の制作データでの検証。
-- エディターの中の導入の手順を、代わりに行うコマンド。
 
 ## 設計
 
