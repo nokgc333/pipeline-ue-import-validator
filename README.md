@@ -12,8 +12,9 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 ## Status
 
 0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
-The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must
-stop submissions, see [Before a commit](#before-a-commit). Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
+The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must stop submissions, as described in
+*Before a commit* below. Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have
+the fixes that this trial led to.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
