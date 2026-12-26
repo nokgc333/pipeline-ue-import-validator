@@ -59,7 +59,7 @@ def staged_assets(project: Path) -> list[str]:
         name
         for name in _changed(project, "--cached", "--diff-filter=d")
         if name.lower().endswith(".uasset")
-        or (name.lower().startswith("content/") and (project / name).is_dir())
+        or (name.lower().split("/")[0] == "content" and (project / name).is_dir())
     ]
     changed = set(_changed(project)) if assets else set()
     for name in assets:

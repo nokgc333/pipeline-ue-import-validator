@@ -175,7 +175,7 @@ def _skip_reason(path: str, configuration: Configuration, language: Language) ->
     """Explain why the engine need not load an asset file."""
     folders = path.split("/")
     # Actors that the engine saves in files of their own are parts of a level.
-    if folders[0].lower() != "content" or folders[1].startswith("__External"):
+    if folders[0].lower() != "content" or "".join(folders[1:2]).startswith("__External"):
         return _REASONS["elsewhere"][language]
     if is_excluded(configuration.project, configuration.settings, path):
         return _REASONS["excluded"][language]

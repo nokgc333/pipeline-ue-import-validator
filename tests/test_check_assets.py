@@ -228,18 +228,17 @@ def test_a_project_outside_the_repository(run: Run, project: Path, monkeypatch: 
     assert code == 6
 
 
-def test_a_changed_submodule_is_shown(run: Run, project: Path) -> None:
+@pytest.mark.parametrize("name", ["Content", "Content/Shared"])
+def test_a_changed_submodule_is_shown(run: Run, project: Path, name: str) -> None:
     git(project, "init", "-q")
-    module = project / "Content" / "Shared"
-    module.mkdir()
+    module = project / name
+    module.mkdir(exist_ok=True)
     git(module, "init", "-q")
     git(module, "commit", "-qm", "x", "--allow-empty")
-    git(project, "add", "Content/Shared")
+    git(project, "add", name)
     code, out, _ = run("--staged")
     assert code == 0
-    assert (
-        out.splitlines()[0] == "NOT CHECKED Content/Shared: a submodule must check its own commits"
-    )
+    assert out.splitlines()[0] == f"NOT CHECKED {name}: a submodule must check its own commits"
     assert "1 not checked" in out
 
 
