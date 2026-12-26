@@ -77,7 +77,8 @@ which was stopped.
   took that for an import and logged an internal error, although the import itself worked afterwards. Fixed after 0.5.0.
 - With the default import settings, UE turns Nanite on and creates a collision itself. The checks of LODs and collision
   then find nothing, because Nanite meshes are exempt and the collision is there.
-- No Python function was found that tells the size of a texture inside an FBX or glTF file before it is created.
+- No Python function was found that tells the size of a texture that comes with an FBX or glTF file before it is
+  created.
 - A reimport with fewer LODs kept the old third LOD. The engine did the same without this tool.
 
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.
