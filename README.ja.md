@@ -127,7 +127,7 @@ diagnose()
 pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
 ```
 
-プロジェクトのプラグインと、`uv tool install pipeline-ue-import-validator` で入るコマンドが要る。どちらも0.4.0以上。
+プロジェクトのプラグインと、`uv tool install pipeline-ue-import-validator` で入るコマンドが要る。どちらも同じ版。
 コミットのたびに動かすには、
 [examples/pre-commit](examples/pre-commit) を `.git/hooks/` に写し、中のパスを書き換える。CIでは、`--staged` の代わりにファイルを指定する。
 

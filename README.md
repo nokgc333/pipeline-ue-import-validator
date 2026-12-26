@@ -130,8 +130,8 @@ This command starts the engine without a window, checks the asset files that are
 pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
 ```
 
-It needs the plugin in the project and the command from `uv tool install pipeline-ue-import-validator`, both in release
-0.4.0 or later. To run it before each commit, copy
+It needs the plugin in the project and the command from `uv tool install pipeline-ue-import-validator`, both in the
+same release. To run it before each commit, copy
 [examples/pre-commit](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/pre-commit) to `.git/hooks/` and set its paths. For CI, name the files instead of `--staged`.
 
 - An asset that cannot be checked also stops the commit, for example when the engine does not start.
