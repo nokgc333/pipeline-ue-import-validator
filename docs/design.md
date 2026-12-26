@@ -389,6 +389,7 @@ Releases in 0.x may still change it. `tests/test_interface_stability.py` fails w
 | Contract | What stays |
 | --- | --- |
 | Settings | The table `[tool.ue-import-validator]` with the keys, value types, defaults and matching rules of IF-002. `config_version` accepts major 1 |
+| Shared configuration | What is read as described in IF-001: prefixes, content folder and exclusions of the project |
 | Rules | The IDs `UIV-N001`, `N002`, `S001`, `P001`, `L001`, `C001`, `T001`, `T002`, `M001`, `X001` and `X002`, what each one means, and its default severity: `warning` for T002 and X001, `error` for the others |
 | Results | `pipeline-report` 1.0 with `tool` set to `pipeline-ue-import-validator`, and its folder `Saved/PipelineReports/ue-import-validator/` with the file names of IF-003 |
 | Facts file | `ue-import-facts` 1.0 with the fields, units and required keys of `AssetFacts` |
@@ -402,13 +403,16 @@ The fields of `Configuration` are internal: pass it from one function to the oth
 
 A minor release may add rules, settings, options, commands, exit codes for new commands, asset kinds and optional fields.
 
-- A new rule that can stop an import, or that can report an error, does nothing until a project sets it.
-  An update alone must never stop the work of a team.
+- A new rule that can stop an import, or that can report an error, does nothing until a project sets it. The same is
+  true for a new asset kind: not even its name is checked, although `Config/pipeline-init-unreal.json` may already have a
+  prefix for it, such as `blueprint`. Apart from the cases named below, an update alone never stops the work of a team.
 - A new field has a default. Readers of the results must accept unknown rule IDs, and code that uses the Python part
   must accept unknown asset kinds.
 - A new settings key raises the minor of `config_version`. An older release rejects a file with that key, because a
-  setting that is silently ignored would look like a check.
-- A minor release may drop a version of Python or of Unreal Engine; the release notes name it.
+  setting that is silently ignored would look like a check. The same is true for a new field and the `version` of the
+  facts file. This tool adds no field to `pipeline-report`, whose format belongs to pipeline-init.
+- A minor release may drop a version of Python or of Unreal Engine. The release notes name it, and a project that needs
+  the old version stays on the release before.
 
 A patch release changes none of this. It may correct a wrong measurement or a rule that did not work as described, so an
 asset can get another result; the release notes say so. The same is true for a security fix that rejects unsafe input.

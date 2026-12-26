@@ -312,6 +312,7 @@ def test_public_names_of_the_core() -> None:
     ],
 )
 def test_values(enumeration: type[StrEnum], values: list[str]) -> None:
+    """A new asset kind must stay unchecked, by its name too, until a project asks for it."""
     assert [item.value for item in enumeration] == values
     assert [item.name for item in enumeration] == [value.upper() for value in values]
 
