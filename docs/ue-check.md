@@ -8,7 +8,7 @@ The tests of this repository use a fake engine. This page records what was tried
 | System | macOS 26.3, Apple M2. The editor was in Japanese |
 | Date | 2026-12-26 |
 | Settings | [examples/pipeline.toml](../examples/pipeline.toml) in an empty project |
-| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains |
+| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains. Only `setup` is from 0.5.0 |
 
 No other engine version and no other system has been tried. Most imports ran through Python (`AssetImportTask`),
 not through the import dialog. The test files are cubes and a sphere made for this check, not production assets.
@@ -37,7 +37,7 @@ reason of a stopped import in a notification or the message log.
 The installation steps were done by hand for 1 of the 11 pipeline lists. A script filled all of them in the project of
 the other tests.
 
-The command `setup`, which came after 0.4.0, was tried in new projects on the same day:
+The command `setup` of 0.5.0 was tried in new projects on the same day:
 
 - `setup --write` filled all 11 lists and created the asset in 21 seconds. The self-diagnosis succeeded, an FBX file with
   too many triangles was stopped, and a good one was imported. A second run changed nothing;
