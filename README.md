@@ -12,8 +12,8 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 ## Status
 
 0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
-The part that runs inside the editor stops imports in UE 5.5.4. UE 5.4, later versions, Windows and submitting from
-the editor have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
+The part that runs inside the editor stops imports in UE 5.5.4. **It does not stop a submission from the
+editor with Git**; Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -58,13 +58,16 @@ It works only with the plugin, and only after you make its pipeline the last one
   or an invalid character in a name. Other files continue. Assets imported before this tool was added are reimported
   without this step.
 - **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
-  They are reported, and nothing is deleted. Data Validation repeats the checks on save, and fails for remaining errors.
+  They are reported, and nothing is deleted. Data Validation repeats the checks on save, and reports remaining errors.
+  With Git, the editor does not run it before a commit, so such an asset can still be submitted. The engine's command
+  `-run=DataValidation` does not load this check either and reports success.
 - **Names:** with `new_asset = "assign"`, a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`.
   If another asset has that name, the import stops, unless it may be a reimport. Existing assets are never renamed.
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
 
 Results go to the Output Log and to `Saved/PipelineReports/ue-import-validator/`.
-The editor itself shows a notification when an import fails. The reason is in the Output Log, not in the message log.
+The editor itself shows a notification when an import fails. The reason is in the Output Log.
+Errors found on save are also in the message log.
 
 ### Installation
 
