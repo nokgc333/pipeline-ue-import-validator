@@ -1,4 +1,4 @@
-"""Show the configuration and judge asset facts from a terminal, without Unreal Engine."""
+"""Show the configuration, and judge asset facts or saved assets from a terminal."""
 
 import argparse
 import errno
@@ -9,19 +9,39 @@ import warnings
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from enum import IntEnum
+from pathlib import Path
 from typing import TextIO
 
 from pipeline_init.errors import PipelineInitError
 
 from . import __version__
 from .core.model import AssetFacts, Outcome, Stage, Verdict
+from .engine_check import EngineCheckError, SavedResult, check_in_engine, staged_assets
 from .evaluation import Configuration, evaluate, is_checked, load_configuration
 from .facts import FactsError, load_facts
-from .messages import Language, format_line, printable, resolve_language
+from .messages import Language, format_line, notice, printable, resolve_language
 from .resolution import is_excluded, ruleset_exclusions, size_conflicts
-from .settings import LimitValues, limit_key
+from .settings import DISABLE_VARIABLE, LimitValues, limit_key
 
 PROGRAM = "pipeline-ue-import-validator"
+_NOTHING_CHECKED = (
+    "WARNING pipeline.toml has no [tool.ue-import-validator] table: nothing is checked"
+)
+_REASONS: dict[str, dict[Language, str]] = {
+    "excluded": {"en": "excluded", "ja": "検査の対象外です"},
+    "no rule": {
+        "en": "no rule is set for this kind and path",
+        "ja": "当てはまる規則の設定がありません",
+    },
+    "submodule": {
+        "en": "a submodule must check its own commits",
+        "ja": "サブモジュールは、その中のコミットで検査してください",
+    },
+    "elsewhere": {
+        "en": "only assets below Content are checked",
+        "ja": "Contentの中のアセットだけを検査します",
+    },
+}
 
 
 class ExitCode(IntEnum):
@@ -30,6 +50,7 @@ class ExitCode(IntEnum):
     USAGE = 2
     CONFIGURATION = 3
     INTERNAL = 5
+    NOT_CHECKED = 6  # 4 is a conflict in pipeline-init, whose codes are the same
 
 
 def _write(stream: TextIO | None, lines: Sequence[str]) -> None:
@@ -100,12 +121,22 @@ def _unchecked_reason(
 ) -> str | None:
     """Explain why no rule looked at the asset, so that it is never shown as passed."""
     if is_excluded(configuration.project, configuration.settings, facts.path):
-        return "excluded" if language == "en" else "検査の対象外です"
-    if is_checked(facts, configuration):
-        return None
+        return _REASONS["excluded"][language]
+    return None if is_checked(facts, configuration) else _REASONS["no rule"][language]
+
+
+def _summary(count: Counter[Outcome | None], language: Language) -> str:
+    blocked, unknown = count[Outcome.BLOCK], count[Outcome.UNDETERMINED]
+    passed, unchecked = count[Outcome.PASS], count[None]
     if language == "en":
-        return "no rule is set for this kind and path"
-    return "当てはまる規則の設定がありません"
+        return (
+            f"Assets: {count.total()} ({blocked} blocked, {unknown} undetermined, "
+            f"{passed} passed, {unchecked} not checked)"
+        )
+    return (
+        f"アセット: {count.total()}件 (停止 {blocked}, 判定不能 {unknown}, "
+        f"合格 {passed}, 検査なし {unchecked})"
+    )
 
 
 def _result_lines(
@@ -123,18 +154,90 @@ def _result_lines(
             later = "decided after creation" if language == "en" else "作成後に判定します"
             for rule_id in verdict.undetermined:
                 yield f"UNDETERMINED {rule_id} {printable(facts.name)}: {later}"
-    blocked, unknown = count[Outcome.BLOCK], count[Outcome.UNDETERMINED]
-    passed, unchecked = count[Outcome.PASS], count[None]
-    if language == "en":
-        yield (
-            f"Assets: {len(results)} ({blocked} blocked, {unknown} undetermined, "
-            f"{passed} passed, {unchecked} not checked)"
+    yield _summary(count, language)
+
+
+def _asset_paths(files: Sequence[str], project: Path) -> list[str]:
+    """Return the project-relative paths of existing asset files, or raise ValueError."""
+    paths = []
+    for file in files:
+        path = Path(file)
+        path = path.parent.resolve() / path.name  # a link itself is an asset of the project
+        if path.suffix.lower() != ".uasset" or not path.is_file():
+            raise ValueError(f"{file}: not an existing .uasset file")
+        if not path.is_relative_to(project):
+            raise ValueError(f"{file}: not in the project {project}")
+        paths.append(path.relative_to(project).as_posix())
+    return list(dict.fromkeys(paths))
+
+
+def _skip_reason(path: str, configuration: Configuration, language: Language) -> str | None:
+    """Explain why the engine need not load an asset file."""
+    folders = path.split("/")
+    # Actors that the engine saves in files of their own are parts of a level.
+    if folders[0].lower() != "content" or "".join(folders[1:2]).startswith("__External"):
+        return _REASONS["elsewhere"][language]
+    if is_excluded(configuration.project, configuration.settings, path):
+        return _REASONS["excluded"][language]
+    if not path.lower().endswith(".uasset"):
+        return _REASONS["submodule"][language]
+    return None
+
+
+def _check_assets(arguments: argparse.Namespace) -> ExitCode:
+    """Check saved assets with the engine; whatever cannot be checked is never a pass."""
+    project, editor = Path(arguments.project).resolve(), Path(arguments.editor)
+    language = _language(sys.stdout)
+    try:
+        project_files = sorted(project.glob("*.uproject"))
+        if len(project_files) != 1:
+            raise ValueError(f"{project}: must have exactly one .uproject file")
+        if not editor.is_file():
+            raise ValueError(f"{editor}: not an existing file")
+        paths = _asset_paths(arguments.files, project)
+    except ValueError as error:
+        _write(sys.stderr, [printable(f"ERROR {error}", None)])
+        return ExitCode.USAGE
+    if os.environ.get(DISABLE_VARIABLE) == "1":
+        _write(sys.stderr, [notice("disabled", language, detail=DISABLE_VARIABLE)])
+        return ExitCode.PASS
+    configuration = load_configuration(project)
+    if configuration is None:
+        _write(sys.stderr, [_NOTHING_CHECKED])
+        return ExitCode.PASS
+    if arguments.staged:
+        paths = staged_assets(project)
+    lines: list[str] = []
+    count: Counter[Outcome | None] = Counter()
+    wanted = []
+    for path in paths:
+        if reason := _skip_reason(path, configuration, language):
+            count[None] += 1
+            lines.append(f"NOT CHECKED {printable(path, None)}: {reason}")
+        else:
+            wanted.append(path)
+    results: list[SavedResult] = []
+    if wanted:
+        results = check_in_engine(
+            editor.resolve(),
+            project_files[0],
+            wanted,
+            timeout=arguments.timeout,
+            environment={**os.environ, "PIPELINE_INIT_LANG": language},
         )
-    else:
-        yield (
-            f"アセット: {len(results)}件 (停止 {blocked}, 判定不能 {unknown}, "
-            f"合格 {passed}, 検査なし {unchecked})"
-        )
+    for result in results:
+        if result.outcome == "unchecked":
+            count[None] += 1
+            reason = _REASONS["no rule"][language]
+            lines.append(f"NOT CHECKED {printable(result.path, None)}: {reason}")
+        else:
+            failed = result.outcome == "error"
+            count[Outcome.UNDETERMINED if failed else Outcome(result.outcome)] += 1
+        lines += [printable(line, None) for line in result.lines]
+    _write(sys.stdout, [*lines, _summary(count, language)])
+    if any(result.outcome == "error" for result in results):
+        return ExitCode.NOT_CHECKED
+    return ExitCode.VIOLATION if count[Outcome.BLOCK] else ExitCode.PASS
 
 
 def _run(arguments: argparse.Namespace) -> ExitCode:
@@ -142,11 +245,12 @@ def _run(arguments: argparse.Namespace) -> ExitCode:
     if not os.path.isdir(arguments.project):  # the search for pipeline.toml would use a parent
         _write(sys.stderr, [printable(f"ERROR {arguments.project}: not an existing folder", None)])
         return ExitCode.USAGE
+    if arguments.command == "check-assets":
+        return _check_assets(arguments)
     assets = load_facts(arguments.file) if arguments.command == "check-facts" else ()
     configuration = load_configuration(arguments.project)
     if configuration is None:
-        reason = "WARNING pipeline.toml has no [tool.ue-import-validator] table: nothing is checked"
-        _write(sys.stderr, [reason])
+        _write(sys.stderr, [_NOTHING_CHECKED])
         return ExitCode.PASS
     if not assets:
         _write(sys.stdout, [printable(line, None) for line in _config_lines(configuration)])
@@ -160,11 +264,21 @@ def _run(arguments: argparse.Namespace) -> ExitCode:
     return ExitCode.VIOLATION if blocked else ExitCode.PASS
 
 
+def _seconds(text: str) -> float:
+    """Accept only a positive number of at most some days."""
+    value = float(text)
+    if not 0 < value < 1e6:
+        raise ValueError
+    return value
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
         description="Judge Unreal Engine assets by the rules in pipeline.toml.",
-        epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, 5 internal error.",
+        epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, "
+        "5 internal error, "
+        "6 could not be checked.",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -176,6 +290,23 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("file", metavar="FILE", help="a ue-import-facts JSON file")
     check.add_argument(
         "--project", default=".", metavar="PATH", help="a folder in the project (default: here)"
+    )
+    saved = commands.add_parser(
+        "check-assets", help="check saved assets with Unreal Engine, for example before a commit"
+    )
+    chosen = saved.add_mutually_exclusive_group(required=True)
+    chosen.add_argument("files", nargs="*", default=[], metavar="FILE", help="a .uasset file")
+    chosen.add_argument(
+        "--staged", action="store_true", help="the asset files that the next Git commit changes"
+    )
+    saved.add_argument(
+        "--editor", required=True, metavar="PATH", help="the program UnrealEditor-Cmd"
+    )
+    saved.add_argument(
+        "--project", default=".", metavar="PATH", help="the Unreal project folder (default: here)"
+    )
+    saved.add_argument(
+        "--timeout", type=_seconds, default=600, metavar="SECONDS", help="default: 600"
     )
     return parser
 
@@ -192,6 +323,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             warnings.simplefilter("always")
             warnings.showwarning = show
             return _run(arguments)
+    except EngineCheckError as error:
+        _write(sys.stderr, [printable(f"ERROR {error}", None)])
+        return ExitCode.NOT_CHECKED
     except PipelineInitError as error:
         _write(sys.stderr, [printable(f"ERROR {error}", None)])
         return ExitCode.USAGE if isinstance(error, FactsError) else ExitCode.CONFIGURATION

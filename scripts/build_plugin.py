@@ -60,8 +60,8 @@ def plugin_files() -> dict[str, bytes]:
     """Return every file of the plugin by its path inside the plugin folder."""
     files = {f"{NAME}.uplugin": descriptor(package_version())}
     files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
-    init = f"{PYTHON}/init_unreal.py"
-    files[init] = (SOURCE / init).read_bytes()
+    for script in ("init_unreal.py", "check_saved_assets_for_uiv.py"):
+        files[f"{PYTHON}/{script}"] = (SOURCE / PYTHON / script).read_bytes()
     for file in PACKAGE.rglob("*"):
         if file.suffix == ".py" or file.name == "py.typed":  # no caches or stray files
             path = file.relative_to(PACKAGE.parent).as_posix()

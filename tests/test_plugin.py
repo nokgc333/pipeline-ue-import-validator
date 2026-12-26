@@ -16,7 +16,7 @@ ROOT = Path(__file__).parents[1]
 NAME = "PipelineUeImportValidator"
 # Only the plugin, the standard library and the fake engine can be imported here.
 START = """
-import runpy, sys
+import os, runpy, sys, tempfile
 from pathlib import Path
 content, tests, project = map(Path, sys.argv[1:])
 sys.path[:0] = [str(content), str(tests)]
@@ -37,6 +37,11 @@ sources = [fake.InterchangeSourceData("tree_model_v001.fbx")]
 ImportValidatorPipeline().scripted_execute_pipeline(container, sources, "/Game/Props")
 assert not node.is_enabled()
 print(log)
+with tempfile.TemporaryDirectory() as folder:
+    os.environ["PIPELINE_UE_IMPORT_VALIDATOR_FOLDER"] = folder
+    Path(folder, "request.json").write_text('["Content/SM_gone.uasset"]')
+    runpy.run_path(str(content / "check_saved_assets_for_uiv.py"))
+    print(Path(folder, "result.json").read_text())
 """
 
 
@@ -108,3 +113,4 @@ def test_the_plugin_works_without_any_other_installation(
     )
     assert run.returncode == 0, run.stderr
     assert "Import stopped: tree_model_v001.fbx" in run.stdout
+    assert "cannot load this saved asset: Content/SM_gone.uasset" in run.stdout

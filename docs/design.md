@@ -29,7 +29,7 @@ The list below came from UE 5.1 source and documentation, before that trial.
 - UE 5.1 source runs on-save validation **after the save**. It does not block saves.
   The tool therefore reports on save and is meant to reject editor submission instead of blocking saves.
 - UE 5.1 source invokes pre-submit validation. UE 5.5.4 did not for a commit with Git, so nothing rejected it;
-  this does not meet FR-009. Perforce remains unverified.
+  the command `check-assets` in a Git hook does. Perforce remains unverified.
 - Documentation labeled 5.9 lists Python 3.11.8. UE 5.5.4 has the same version.
 
 The requirements record a successful configuration example read and `doctor` check
@@ -242,8 +242,9 @@ Use UTC timestamps and sequence numbers to avoid overwriting simultaneous report
 Name files `YYYYMMDDTHHMMSSZ-NNNN.json`. Remove only regular files with such names, never the new one.
 Refuse a report folder that is reached through a link below the project root. Before creation, undecided rules are not in the report,
 because the shared format has no field for them.
-FR-012 commands: `pipeline-ue-import-validator config [PATH]` and `check-facts FILE`.
-Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error.
+FR-012 commands: `pipeline-ue-import-validator config [PATH]`, `check-facts FILE` and `check-assets`.
+Exit codes: 0 pass, 1 violation, 2 usage error, 3 configuration error, 5 internal error, 6 an asset could not be checked.
+The codes are those of pipeline-init, where 4 is a conflict.
 
 `check-facts` reads `{"format": "ue-import-facts", "version": "1.0", "assets": [...]}`. Each asset has the
 `AssetFacts` fields; `kind`, `stage`, `name` and `path` are required, and an omitted or null measurement is unknown.
@@ -252,6 +253,20 @@ Show an excluded asset, or one without any rule, as `NOT CHECKED`, never as pass
 existing folder is a usage error, because the search for `pipeline.toml` would silently use a parent.
 Undecided rules before creation are shown as `UNDETERMINED` and exit with 0. Without a tool table, warn that nothing
 is checked and exit with 0. Print English when the terminal cannot show Japanese.
+
+`check-assets (--staged | FILE...) --editor PATH` rejects errors found after creation where the editor does not, above all
+before a commit with Git. It starts the engine without a window and lets the plugin judge the saved files:
+
+- the request and the answer are JSON files in a new temporary folder, whose path is in an environment variable. The
+  exit code of the engine is ignored, because other plugins can change it;
+- the answer must have one valid result for each requested file, in order. Everything else exits with 6: no answer, a
+  time limit, an engine that does not start, or an asset that does not load. The last errors of the engine log are shown;
+- a staged file that differs from the saved file exits with 6, because the engine would judge another version;
+- the settings are read from the saved `pipeline.toml`, even if it is not staged;
+- excluded files, changed submodules, and files outside `Content`, are shown as `NOT CHECKED` and do not start the engine. Neither do
+  the files of single actors (`__ExternalActors__`), which belong to levels;
+- the engine splits its command line itself on Windows. The script is therefore named without a path, and quotes stand
+  after the equals sign. Windows has not been tried.
 
 ### IF-004: Unreal integration
 
@@ -381,6 +396,6 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 
 ## Open questions to settle on a real engine
 
-Decide how projects with Git reject errors found after creation, and confirm editor submission rejection with Perforce.
+Confirm editor submission rejection with Perforce.
 Confirm UE 5.4, versions after 5.5, Windows, and production assets with textures and several LODs.
 If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.

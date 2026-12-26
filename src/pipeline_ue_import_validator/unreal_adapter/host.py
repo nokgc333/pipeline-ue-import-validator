@@ -14,9 +14,8 @@ from ..core.model import AssetFacts, Severity, Verdict
 from ..evaluation import Configuration, load_configuration
 from ..messages import Language, format_line, notice, printable, resolve_language
 from ..report import build_report, write_report
-from ..settings import SettingsError
+from ..settings import DISABLE_VARIABLE, SettingsError
 
-DISABLE_VARIABLE = "PIPELINE_UE_IMPORT_VALIDATOR_DISABLE"
 Results = Sequence[tuple[AssetFacts, Verdict]]
 
 
