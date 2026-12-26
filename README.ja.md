@@ -148,7 +148,7 @@ max_size = 4096
 | `pipeline-ue-import-validator check-assets (--staged \| FILE...) --editor PATH [--project PATH] [--timeout SECONDS]` | 保存済みのアセットをUnreal Engineで検査する |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | JSONに書いたアセットを判定する |
 
-終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、4 `check-assets` で検査できなかったアセットがある、5 内部エラー。
+終了コード: 0 エラーなし、1 停止になったアセットが1つ以上ある、2 使い方の誤り、3 設定の誤り、5 内部エラー、6 `check-assets` で検査できなかったアセットがある。
 警告・判定できない規則・検査していないアセットは、表示したうえで0で終わる。
 
 ## 予定

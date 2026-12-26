@@ -30,25 +30,38 @@ class SavedResult:
     lines: tuple[str, ...]
 
 
-def _git(project: Path, *arguments: str) -> list[str]:
-    """Return the names that Git prints for the project folder, relative to it."""
-    options = ("--name-only", "-z", "--relative", "--no-renames")
+def _git(folder: Path, *arguments: str) -> bytes:
     try:
-        done = subprocess.run(
-            ["git", "diff", *options, *arguments], cwd=project, capture_output=True, check=True
-        )
+        done = subprocess.run(["git", *arguments], cwd=folder, capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError) as error:
         detail = getattr(error, "stderr", b"") or str(error).encode()
         reason = detail.decode("utf-8", "replace").strip().partition("\n")[0]
         raise EngineCheckError(f"Git could not list the staged files: {reason}") from None
-    return [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
+    return done.stdout
+
+
+def _changed(project: Path, *arguments: str) -> list[str]:
+    """Return the changed paths in the project folder, relative to it."""
+    # Git gives some hooks GIT_DIR. Then it takes the current folder for the top of the tree.
+    start = Path.cwd() if "GIT_DIR" in os.environ else project
+    top = Path(os.fsdecode(_git(start, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve()
+    if not project.is_relative_to(top):
+        raise EngineCheckError(f"{project}: not in the Git repository {top}")
+    options = ("--name-only", "-z", "--no-relative", "--no-renames")
+    names = _git(top, "diff", *options, *arguments).split(b"\0")
+    paths = [top / os.fsdecode(name) for name in names if name]
+    return [path.relative_to(project).as_posix() for path in paths if path.is_relative_to(project)]
 
 
 def staged_assets(project: Path) -> list[str]:
-    """Return the staged asset files that the next commit adds or changes."""
-    staged = _git(project, "--cached", "--diff-filter=d")
-    assets = [name for name in staged if name.lower().endswith(".uasset")]
-    changed = set(_git(project)) if assets else set()
+    """Return the staged asset files and submodules that the next commit adds or changes."""
+    assets = [
+        name
+        for name in _changed(project, "--cached", "--diff-filter=d")
+        if name.lower().endswith(".uasset")
+        or (name.lower().startswith("content/") and (project / name).is_dir())
+    ]
+    changed = set(_changed(project)) if assets else set()
     for name in assets:
         if name in changed:
             # The engine reads the saved file, so it would judge another version.

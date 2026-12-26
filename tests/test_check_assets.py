@@ -3,11 +3,13 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -96,14 +98,14 @@ def test_errors_stop(run: Run) -> None:
 def test_a_missing_or_wrong_result_never_passes(run: Run, engine: str, words: str) -> None:
     limit = "1" if "sleep" in engine else "60"
     code, out, err = run(ROCK, "--timeout", limit, engine=engine)
-    assert (code, out) == (4, "")
+    assert (code, out) == (6, "")
     assert words in err
 
 
 def test_an_asset_that_cannot_be_checked_never_passes(run: Run) -> None:
     change = 'results[0].update(outcome="error", lines=["ERROR cannot be loaded"])\n'
     code, out, _ = run(ROCK, engine=ENGINE + change + SAVE)
-    assert code == 4
+    assert code == 6
     assert "ERROR cannot be loaded" in out
 
 
@@ -121,7 +123,7 @@ def test_an_editor_that_cannot_start(run: Run, project: Path) -> None:
     assert run(ROCK, "--editor", str(project / "missing"))[0] == 2
     Path("text").write_text("no program")
     code, _, err = run(ROCK, "--editor", str(project / "text"))
-    assert code == 4
+    assert code == 6
     assert "could not start" in err
 
 
@@ -190,6 +192,62 @@ def test_only_staged_assets_are_checked(run: Run, project: Path, subfolder: str)
     assert (code, out) == (0, "Assets: 1 (0 blocked, 0 undetermined, 1 passed, 0 not checked)\n")
 
 
+def test_a_hook_in_a_linked_worktree(
+    run: Run, project: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: Any
+) -> None:
+    """There Git gives a hook GIT_DIR, and would take the current folder for the whole tree."""
+    top = tmp_path_factory.mktemp("repository")
+    git(top, "init", "-q")
+    shutil.copytree(project, top / "Game")
+    git(top, "add", ".")
+    git(top, "commit", "-qm", "x")
+    linked = tmp_path_factory.mktemp("linked") / "tree"
+    git(top, "worktree", "add", "-q", str(linked))
+    monkeypatch.chdir(linked / "Game")
+    save(ROCK, "changed")
+    git(linked, "add", ".")
+    Path("Game.uproject").write_text(ENGINE + SAVE, encoding="utf-8")
+    monkeypatch.chdir(linked)
+    monkeypatch.setenv("GIT_DIR", str(top / ".git" / "worktrees" / "tree"))
+    assert (
+        cli.main(["check-assets", "--editor", sys.executable, "--staged", "--project", "Game"]) == 0
+    )
+    assert (linked / "Game" / "started.json").exists()
+
+
+def test_a_project_outside_the_repository(run: Run, project: Path, monkeypatch: Any) -> None:
+    other = project / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.chdir(other)
+    code = cli.main(["check-assets", "--editor", sys.executable, "--staged", "--project", ".."])
+    assert code == 2  # no project file yet
+    (project / "Game.uproject").touch()
+    code = cli.main(["check-assets", "--editor", sys.executable, "--staged", "--project", ".."])
+    assert code == 6
+
+
+def test_a_changed_submodule_is_shown(run: Run, project: Path) -> None:
+    git(project, "init", "-q")
+    module = project / "Content" / "Shared"
+    module.mkdir()
+    git(module, "init", "-q")
+    git(module, "commit", "-qm", "x", "--allow-empty")
+    git(project, "add", "Content/Shared")
+    code, out, _ = run("--staged")
+    assert code == 0
+    assert (
+        out.splitlines()[0] == "NOT CHECKED Content/Shared: a submodule must check its own commits"
+    )
+    assert "1 not checked" in out
+
+
+def test_the_case_of_the_content_folder_does_not_matter(run: Run) -> None:
+    save("content/Props/SM_other.uasset")
+    assert "1 passed, 0 not checked" in run("content/Props/SM_other.uasset")[1]
+
+
 def test_nothing_staged(run: Run, project: Path) -> None:
     git(project, "init", "-q")
     git(project, "add", ROCK)
@@ -209,7 +267,7 @@ def test_a_staged_file_must_equal_the_saved_file(run: Run, project: Path) -> Non
     git(project, "add", ROCK)
     save(ROCK, "changed")
     code, _, err = run("--staged")
-    assert code == 4
+    assert code == 6
     assert ROCK in err
     assert "stage" in err
     assert not started()
@@ -218,10 +276,10 @@ def test_a_staged_file_must_equal_the_saved_file(run: Run, project: Path) -> Non
 def test_staged_needs_a_repository(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(Path.cwd().parent))
     code, _, err = run("--staged")
-    assert code == 4
+    assert code == 6
     assert "Git" in err
     monkeypatch.setenv("PATH", "")
-    assert run("--staged")[0] == 4
+    assert run("--staged")[0] == 6
 
 
 def test_files_and_staged_exclude_each_other(run: Run) -> None:

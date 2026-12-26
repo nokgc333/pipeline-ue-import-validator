@@ -33,6 +33,10 @@ _REASONS: dict[str, dict[Language, str]] = {
         "en": "no rule is set for this kind and path",
         "ja": "当てはまる規則の設定がありません",
     },
+    "submodule": {
+        "en": "a submodule must check its own commits",
+        "ja": "サブモジュールは、その中のコミットで検査してください",
+    },
     "elsewhere": {
         "en": "only assets below Content are checked",
         "ja": "Contentの中のアセットだけを検査します",
@@ -45,8 +49,8 @@ class ExitCode(IntEnum):
     VIOLATION = 1
     USAGE = 2
     CONFIGURATION = 3
-    NOT_CHECKED = 4
     INTERNAL = 5
+    NOT_CHECKED = 6  # 4 is a conflict in pipeline-init, whose codes are the same
 
 
 def _write(stream: TextIO | None, lines: Sequence[str]) -> None:
@@ -171,10 +175,12 @@ def _skip_reason(path: str, configuration: Configuration, language: Language) ->
     """Explain why the engine need not load an asset file."""
     folders = path.split("/")
     # Actors that the engine saves in files of their own are parts of a level.
-    if folders[0] != "Content" or folders[1].startswith("__External"):
+    if folders[0].lower() != "content" or folders[1].startswith("__External"):
         return _REASONS["elsewhere"][language]
     if is_excluded(configuration.project, configuration.settings, path):
         return _REASONS["excluded"][language]
+    if not path.lower().endswith(".uasset"):
+        return _REASONS["submodule"][language]
     return None
 
 
@@ -271,7 +277,8 @@ def _parser() -> argparse.ArgumentParser:
         prog=PROGRAM,
         description="Judge Unreal Engine assets by the rules in pipeline.toml.",
         epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, "
-        "4 could not be checked, 5 internal error.",
+        "5 internal error, "
+        "6 could not be checked.",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)

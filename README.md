@@ -151,8 +151,8 @@ meshes their own limit.
 | `pipeline-ue-import-validator check-assets (--staged \| FILE...) --editor PATH [--project PATH] [--timeout SECONDS]` | Check saved assets with Unreal Engine |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | Judge the assets described in a JSON file |
 
-Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 4 an asset could not
-be checked by `check-assets`, 5 internal error. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
+Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error, 6 an
+asset could not be checked by `check-assets`. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
 ## Planned
 
