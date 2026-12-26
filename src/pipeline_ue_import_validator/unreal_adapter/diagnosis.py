@@ -11,6 +11,7 @@ from typing import Any
 import unreal
 
 from ..messages import Language, notice, printable
+from ..project_setup import KEYS
 from ..unreal_ini import pipeline_stacks, read_settings
 from .host import (
     disabled,
@@ -24,11 +25,6 @@ from .host import (
 _PLUGIN_CLASSES = {
     "Interchange": "InterchangeStaticMeshFactoryNode",
     "Data Validation": "EditorValidatorBase",
-}
-# The labels are the categories in the project settings.
-_SETTINGS = {
-    "contentimportsettings": "Import Content",
-    "sceneimportsettings": "Import Into Level",
 }
 _SWITCH = "Interchange.FeatureFlags.Import."
 _SWITCHES = ("Enable", "FBX", "GLTF", "OBJ", "PNG", "TGA")
@@ -66,14 +62,10 @@ def _versions() -> Iterator[Line]:
 
 def _plugins() -> Iterator[Line]:
     missing = [plugin for plugin, name in _PLUGIN_CLASSES.items() if not hasattr(unreal, name)]
-    yield (
-        ("missing plugins", ", ".join(missing))
-        if missing
-        else (
-            "plugins",
-            ", ".join(_PLUGIN_CLASSES),
-        )
-    )
+    if missing:
+        yield "missing plugins", ", ".join(missing)
+    else:
+        yield "plugins", ", ".join(_PLUGIN_CLASSES)
 
 
 def _settings() -> Iterator[Line]:
@@ -90,9 +82,9 @@ def _gate() -> Iterator[Line]:
     good: list[str] = []
     bad: list[str] = []
     unknown: list[str] = []
-    for key, label in _SETTINGS.items():
+    for key, label in KEYS.items():
         try:
-            stacks = pipeline_stacks(values.get(key, ""))
+            stacks = pipeline_stacks(values.get(key.lower(), ""))
         except ValueError:  # also when the engine defaults apply, which have no such pipeline
             unknown.append(label)
             continue

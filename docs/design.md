@@ -289,10 +289,10 @@ project settings, and only with `--write`:
 
 ### IF-004: Unreal integration
 
-Use `InterchangePythonPipelineBase` before creation; choose `set_enabled(False)` or
-`set_skip_node_import()` only after real-engine verification.
+Use `InterchangePythonPipelineBase` before creation, and stop an import with `set_enabled(False)` on every factory
+node, which creates nothing in UE 5.5.4.
 Use `ImportSubsystem.on_asset_post_import`; check for an empty object after failed creation. Use `EditorValidatorBase` for save notifications and submission failure.
-Configure the pipeline last manually; the tool must not rewrite `Config/*.ini`.
+Configure the pipeline last, by hand or with `setup --write`. Nothing else in the tool changes `Config/*.ini`.
 
 Tests run the adapter against `tests/fake_unreal.py`, which copies names and return values from the UE 5.5 Python
 reference and the UE 5.1 source. It proves the adapter's logic, not engine behavior.
@@ -384,7 +384,7 @@ was added are therefore reimported without the gate. The check after creation an
 ### Interface stability (1.x)
 
 From release 1.0.0 on, everything in this table stays compatible for the whole 1.x line, by semantic versioning.
-Releases in 0.x may still change it. `tests/test_interface_stability.py` fails when something here changes.
+`tests/test_interface_stability.py` fails when something here changes.
 
 | Contract | What stays |
 | --- | --- |
@@ -459,4 +459,3 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 
 Confirm editor submission rejection with Perforce.
 Confirm UE 5.4, versions after 5.5, Windows, and the assets of a real production.
-If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.

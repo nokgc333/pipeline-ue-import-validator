@@ -7,8 +7,9 @@ import os
 import sys
 import warnings
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from enum import IntEnum
+from functools import partial
 from pathlib import Path
 from typing import TextIO
 
@@ -31,6 +32,7 @@ from .project_setup import (
     ASSET_FILE,
     SETTINGS_FILE,
     SETUP_SCRIPT,
+    Plan,
     ProjectState,
     SetupError,
     check_result,
@@ -107,6 +109,10 @@ class ExitCode(IntEnum):
     CONFIGURATION = 3
     INTERNAL = 5
     NOT_CHECKED = 6  # 4 is a conflict in pipeline-init, whose codes are the same
+
+
+class UsageError(Exception):
+    """An argument names something that the command cannot use."""
 
 
 def _write(stream: TextIO | None, lines: Sequence[str]) -> None:
@@ -214,15 +220,15 @@ def _result_lines(
 
 
 def _asset_paths(files: Sequence[str], project: Path) -> list[str]:
-    """Return the project-relative paths of existing asset files, or raise ValueError."""
+    """Return the project-relative paths of existing asset files, or raise UsageError."""
     paths = []
     for file in files:
         path = Path(file)
         path = path.parent.resolve() / path.name  # a link itself is an asset of the project
         if path.suffix.lower() != ".uasset" or not path.is_file():
-            raise ValueError(f"{file}: not an existing .uasset file")
+            raise UsageError(f"{file}: not an existing .uasset file")
         if not path.is_relative_to(project):
-            raise ValueError(f"{file}: not in the project {project}")
+            raise UsageError(f"{file}: not in the project {project}")
         paths.append(path.relative_to(project).as_posix())
     return list(dict.fromkeys(paths))
 
@@ -241,55 +247,39 @@ def _skip_reason(path: str, configuration: Configuration, language: Language) ->
 
 
 def _engine(arguments: argparse.Namespace, language: Language) -> Engine:
-    """Return the engine for the project, or raise ValueError."""
+    """Return the engine for the project, or raise UsageError."""
     project, editor = Path(arguments.project).resolve(), Path(arguments.editor)
     project_files = sorted(project.glob("*.uproject"))
     if len(project_files) != 1:
-        raise ValueError(f"{project}: must have exactly one .uproject file")
+        raise UsageError(f"{project}: must have exactly one .uproject file")
     if not editor.is_file():
-        raise ValueError(f"{editor}: not an existing file")
+        raise UsageError(f"{editor}: not an existing file")
     environment = {**os.environ, "PIPELINE_INIT_LANG": language}
     return Engine(editor.resolve(), project_files[0], arguments.timeout, environment)
 
 
-def _set_up(arguments: argparse.Namespace) -> ExitCode:
-    """Show or make the changes that connect the checks with the project."""
-    language, remove = _language(sys.stdout), arguments.remove
-    try:
-        engine = _engine(arguments, language)
-    except ValueError as error:
-        _write(sys.stderr, [printable(f"ERROR {error}", None)])
-        return ExitCode.USAGE
+def _disabled(language: Language) -> bool:
+    """Return whether the checks are switched off, and never let that go unnoticed."""
+    if os.environ.get(DISABLE_VARIABLE) != "1":
+        return False
+    _write(sys.stderr, [notice("disabled", language, detail=DISABLE_VARIABLE)])
+    return True
+
+
+def _show_setup(language: Language, *lines: str, **values: object) -> None:
+    """Show lines, each of which is a text or the key of one in the catalog."""
+    texts = {"file": SETTINGS_FILE, "asset": ASSET_FILE, **values}
+    found = [_SETUP[each][language].format(**texts) if each in _SETUP else each for each in lines]
+    _write(sys.stdout, [printable(line, None) for line in found])
+
+
+def _project_state(engine: Engine, *, create: bool) -> ProjectState:
+    return ask_engine(engine, SETUP_SCRIPT, {"create": create}, read_state)
+
+
+def _change(engine: Engine, plan: Plan, show: Callable[..., None], *, remove: bool) -> bool:
+    """Write the plan, and undo it unless the engine then says that everything is right."""
     project = engine.project_file.parent
-
-    def ask(create: bool) -> ProjectState:
-        return ask_engine(engine, SETUP_SCRIPT, {"create": create}, read_state)
-
-    def show(*lines: str, **values: object) -> None:
-        texts = {"file": SETTINGS_FILE, "asset": ASSET_FILE, **values}
-        found = [
-            _SETUP[each][language].format(**texts) if each in _SETUP else each for each in lines
-        ]
-        _write(sys.stdout, [printable(line, None) for line in found])
-
-    if os.environ.get(DISABLE_VARIABLE) == "1":
-        _write(sys.stderr, [notice("disabled", language, detail=DISABLE_VARIABLE)])
-    state = ask(arguments.write and not remove)
-    if not remove:
-        show(*state.lines())
-        if state.problems(with_gate=False):
-            show("blocked")
-            return ExitCode.NOT_CHECKED
-    plan = make_plan(project, state, remove=remove)
-    steps = [("remove" if remove else "add")] if plan.lists else []
-    steps += ["create"] if plan.creates_asset else []
-    if not steps:
-        show("nothing")
-        return ExitCode.PASS
-    show(*steps, lists=plan.lists)
-    if not arguments.write:
-        show("plan")
-        return ExitCode.PASS
     problems: list[str] | None = None  # None until the engine has answered again
     written = False
     try:
@@ -298,7 +288,7 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
             written = True
             if backup is not None:
                 show("backup", backup=backup)  # before the slow start, which somebody may stop
-        problems = check_result(ask(False), remove=remove)
+        problems = check_result(_project_state(engine, create=False), remove=remove)
     finally:
         if problems != []:
             ending = ["kept"] if plan.creates_asset else []
@@ -308,7 +298,32 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
                     ending.insert(0, "restored")
             finally:
                 show(*(problems or []), *ending)
-    if problems:
+    return not problems
+
+
+def _set_up(arguments: argparse.Namespace) -> ExitCode:
+    """Show or make the changes that connect the checks with the project."""
+    language, remove = _language(sys.stdout), arguments.remove
+    engine = _engine(arguments, language)
+    show = partial(_show_setup, language)
+    _disabled(language)  # the project can be prepared anyway
+    state = _project_state(engine, create=arguments.write and not remove)
+    if not remove:
+        show(*state.lines())
+        if state.problems(with_gate=False):
+            show("blocked")
+            return ExitCode.NOT_CHECKED
+    plan = make_plan(engine.project_file.parent, state, remove=remove)
+    steps = [("remove" if remove else "add")] if plan.lists else []
+    steps += ["create"] if plan.creates_asset else []
+    if not steps:
+        show("nothing")
+        return ExitCode.PASS
+    show(*steps, lists=plan.lists)
+    if not arguments.write:
+        show("plan")
+        return ExitCode.PASS
+    if not _change(engine, plan, show, remove=remove):
         return ExitCode.NOT_CHECKED
     show("done", *(["unused"] if remove and state.asset == "ready" else []))
     return ExitCode.PASS
@@ -316,16 +331,11 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
 
 def _check_assets(arguments: argparse.Namespace) -> ExitCode:
     """Check saved assets with the engine; whatever cannot be checked is never a pass."""
-    project = Path(arguments.project).resolve()
     language = _language(sys.stdout)
-    try:
-        engine = _engine(arguments, language)
-        paths = _asset_paths(arguments.files, project)
-    except ValueError as error:
-        _write(sys.stderr, [printable(f"ERROR {error}", None)])
-        return ExitCode.USAGE
-    if os.environ.get(DISABLE_VARIABLE) == "1":
-        _write(sys.stderr, [notice("disabled", language, detail=DISABLE_VARIABLE)])
+    engine = _engine(arguments, language)
+    project = engine.project_file.parent
+    paths = _asset_paths(arguments.files, project)
+    if _disabled(language):
         return ExitCode.PASS
     configuration = load_configuration(project)
     if configuration is None:
@@ -363,8 +373,7 @@ def _check_assets(arguments: argparse.Namespace) -> ExitCode:
 def _run(arguments: argparse.Namespace) -> ExitCode:
     """Finish every judgement before the first output, so that an error never follows a result."""
     if not os.path.isdir(arguments.project):  # the search for pipeline.toml would use a parent
-        _write(sys.stderr, [printable(f"ERROR {arguments.project}: not an existing folder", None)])
-        return ExitCode.USAGE
+        raise UsageError(f"{arguments.project}: not an existing folder")
     if arguments.command == "check-assets":
         return _check_assets(arguments)
     if arguments.command == "setup":
@@ -399,8 +408,7 @@ def _parser() -> argparse.ArgumentParser:
         prog=PROGRAM,
         description="Judge Unreal Engine assets by the rules in pipeline.toml.",
         epilog="Exit codes: 0 no error, 1 blocked asset, 2 usage, 3 settings, "
-        "5 internal error, "
-        "6 could not be checked or set up.",
+        "5 internal error, 6 could not be checked or set up.",
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -458,6 +466,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             warnings.simplefilter("always")
             warnings.showwarning = show
             return _run(arguments)
+    except UsageError as error:
+        _write(sys.stderr, [printable(f"ERROR {error}", None)])
+        return ExitCode.USAGE
     except (EngineCheckError, SetupError) as error:
         _write(sys.stderr, [printable(f"ERROR {error}", None)])
         return ExitCode.NOT_CHECKED

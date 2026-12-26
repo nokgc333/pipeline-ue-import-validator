@@ -1,13 +1,12 @@
 """Read asset facts from JSON, so that assets can be judged without Unreal Engine."""
 
-import math
 from collections.abc import Callable, Mapping
 from dataclasses import fields
 from os import PathLike, fspath
 from typing import cast
 
 from .core.model import AssetFacts, AssetKind, Stage
-from .settings import MAX_INTEGER, Reader, SettingsError
+from .settings import Reader, SettingsError, is_integer, is_number
 
 _FORMAT = "ue-import-facts"
 _KEYS = {field.name for field in fields(AssetFacts)}
@@ -25,14 +24,6 @@ def _is_text(value: object) -> bool:
 
 def _is_boolean(value: object) -> bool:
     return isinstance(value, bool)
-
-
-def _is_integer(value: object) -> bool:
-    return type(value) is int and abs(value) <= MAX_INTEGER
-
-
-def _is_number(value: object) -> bool:
-    return _is_integer(value) or (isinstance(value, float) and math.isfinite(value))
 
 
 def _is_list(value: object, length: int, valid: Callable[[object], bool]) -> bool:
@@ -61,11 +52,11 @@ def _asset(reader: Reader, value: object, key: str) -> AssetFacts:
     measured: Mapping[str, object] = {
         "source": optional("source", _is_text, "a string of 1-1024 characters"),
         "size_cm": optional(
-            "size_cm", lambda item: _is_list(item, 3, _is_number), "three finite numbers"
+            "size_cm", lambda item: _is_list(item, 3, is_number), "three finite numbers"
         ),
-        "size_px": optional("size_px", lambda item: _is_list(item, 2, _is_integer), "two integers"),
+        "size_px": optional("size_px", lambda item: _is_list(item, 2, is_integer), "two integers"),
         **{name: optional(name, _is_boolean, "a boolean") for name in _FLAGS},
-        **{name: optional(name, _is_integer, "a 64-bit integer") for name in _COUNTS},
+        **{name: optional(name, is_integer, "a 64-bit integer") for name in _COUNTS},
     }
     return AssetFacts(
         kind=kind,

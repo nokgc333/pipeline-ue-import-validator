@@ -18,6 +18,7 @@ FOLDER = "/Game/PipelineUeImportValidator"
 NAME = "ImportValidator"
 PIPELINE = f"{FOLDER}/{NAME}.{NAME}"
 ASSET_FILE = f"Content/PipelineUeImportValidator/{NAME}.uasset"
+# The keys of the Interchange settings, with the categories that the editor shows for them.
 KEYS = {"ContentImportSettings": "Import Content", "SceneImportSettings": "Import Into Level"}
 SETTINGS_FILE = "Config/DefaultEngine.ini"
 _BACKUPS = "Saved/PipelineUeImportValidator"
