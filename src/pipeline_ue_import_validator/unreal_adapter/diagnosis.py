@@ -109,7 +109,9 @@ def _routes() -> Iterator[Line]:
     library = unreal.SystemLibrary
     switches = [f"{_SWITCH}{name}" for name in _SWITCHES]
     # UE 5.5 has no switch for glTF and always uses Interchange; the text of a missing one is empty.
-    if not library.get_console_variable_string_value(f"{_SWITCH}GLTF"):
+    # Other versions are not verified, so there a missing switch stays a problem.
+    missing = not library.get_console_variable_string_value(f"{_SWITCH}GLTF")
+    if missing and engine_version() == (5, 5):
         switches = [name for name in switches if not name.endswith("GLTF")]
     if off := [name for name in switches if not library.get_console_variable_bool_value(name)]:
         yield "bypass", ", ".join(off)

@@ -146,7 +146,9 @@ def test_files_that_bypass_interchange(diagnose: Diagnose, engine: Engine, name:
     assert "not stopped before creation" in problem and problem.endswith(f"Import.{name}")
 
 
-def test_ue_5_5_has_no_switch_for_gltf(diagnose: Diagnose, engine: Engine) -> None:
+def test_ue_5_5_has_no_switch_for_gltf(
+    diagnose: Diagnose, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     register()
     variables = engine[0].__dict__["variables"]
     variables["Interchange.FeatureFlags.Import.GLTF"] = None
@@ -156,6 +158,10 @@ def test_ue_5_5_has_no_switch_for_gltf(diagnose: Diagnose, engine: Engine) -> No
     assert result is False and problems(lines)[0].endswith(
         "on: Interchange.FeatureFlags.Import.FBX"
     )
+    del variables["Interchange.FeatureFlags.Import.FBX"]
+    monkeypatch.setattr(fake.SystemLibrary, "get_engine_version", lambda: "5.4.4-1+++UE5")
+    result, lines = diagnose()  # not verified in this version, so it never counts as good
+    assert result is False and problems(lines)[0].endswith("Import.GLTF")
 
 
 def test_settings_problems(diagnose: Diagnose, project: Path) -> None:
