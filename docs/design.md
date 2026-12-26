@@ -381,6 +381,42 @@ Self-diagnosis (`unreal_adapter/diagnosis.py`, `diagnose()`):
 A reimport uses the pipelines stored in the asset (UE 5.1 `InterchangeManager.cpp`). Assets imported before this tool
 was added are therefore reimported without the gate. The check after creation and Data Validation still see them.
 
+### Interface stability (1.x)
+
+From release 1.0.0 on, everything in this table stays compatible for the whole 1.x line, by semantic versioning.
+Releases in 0.x may still change it. `tests/test_interface_stability.py` fails when something here changes.
+
+| Contract | What stays |
+| --- | --- |
+| Settings | The table `[tool.ue-import-validator]` with the keys, value types, defaults and matching rules of IF-002. `config_version` accepts major 1 |
+| Rules | The IDs `UIV-N001`, `N002`, `S001`, `P001`, `L001`, `C001`, `T001`, `T002`, `M001`, `X001` and `X002`, what each one means, and its default severity: `warning` for T002 and X001, `error` for the others |
+| Results | `pipeline-report` 1.0 with `tool` set to `pipeline-ue-import-validator`, and its folder `Saved/PipelineReports/ue-import-validator/` with the file names of IF-003 |
+| Facts file | `ue-import-facts` 1.0 with the fields, units and required keys of `AssetFacts` |
+| Command line | The commands and options of IF-003, and the exit codes 0, 1, 2, 3, 5 and 6 |
+| Environment | `PIPELINE_UE_IMPORT_VALIDATOR_DISABLE=1` and `PIPELINE_INIT_LANG` |
+| Names inside a project | The plugin `PipelineUeImportValidator`, the pipeline class `ImportValidatorPipeline`, and the asset `/Game/PipelineUeImportValidator/ImportValidator` that `setup` creates. Saved assets and settings of a project refer to them |
+| Python | The names in `pipeline_ue_import_validator.core.__all__` with their signatures, fields and values; `load_configuration(start)`, `evaluate(facts, configuration)` and the class `Configuration` in `pipeline_ue_import_validator.evaluation`; `diagnose()` in `pipeline_ue_import_validator.unreal_adapter.diagnosis`; `__version__` |
+
+The fields of `Configuration` are internal: pass it from one function to the other. Catch
+`pipeline_init.errors.PipelineInitError` for invalid settings, and treat any other exception as a failed check.
+
+A minor release may add rules, settings, options, commands, exit codes for new commands, asset kinds and optional fields.
+
+- A new rule that can stop an import, or that can report an error, does nothing until a project sets it.
+  An update alone must never stop the work of a team.
+- A new field has a default. Readers of the results must accept unknown rule IDs, and code that uses the Python part
+  must accept unknown asset kinds.
+- A new settings key raises the minor of `config_version`. An older release rejects a file with that key, because a
+  setting that is silently ignored would look like a check.
+- A minor release may drop a version of Python or of Unreal Engine; the release notes name it.
+
+A patch release changes none of this. It may correct a wrong measurement or a rule that did not work as described, so an
+asset can get another result; the release notes say so. The same is true for a security fix that rejects unsafe input.
+
+Not covered: the wording of messages and logs in both languages, the text output of all commands, the number of reports
+that are kept, times and speed, the files that `check-assets` and `setup` exchange with the engine, and every module or
+name that is not in the table. The plugin and the command line must have the same version.
+
 ## Safety principles
 
 SEC-001–SEC-004: never execute configuration; read fixed-length PNG/TGA headers without decoding pixels.
@@ -412,10 +448,11 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
   the README opening explicitly states UE 5.4+ is unverified.
 - **0.4.0:** first trial in a real engine, with its fixes, and `check-assets`.
 - **0.5.0:** `setup` replaces the steps by hand.
-- **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version, with Git by means of the hook (TC-106); freeze IF-002, IF-003, and CLI.
+- **1.0.0:** TC-101–TC-112 pass on at least one UE 5.4+ version, with Git by means of the hook (TC-106); the contracts in
+  [Interface stability](#interface-stability-1x) are frozen.
 
 ## Open questions to settle on a real engine
 
 Confirm editor submission rejection with Perforce.
-Confirm UE 5.4, versions after 5.5, Windows, and production assets with textures and several LODs.
+Confirm UE 5.4, versions after 5.5, Windows, and the assets of a real production.
 If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.
