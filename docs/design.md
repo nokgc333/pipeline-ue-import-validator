@@ -28,7 +28,8 @@ The list below came from UE 5.1 source and documentation, before that trial.
 - Documentation labeled 5.8 describes hooks and mesh facts; names differ from 5.1.
 - UE 5.1 source runs on-save validation **after the save**. It does not block saves.
   The tool therefore reports on save and rejects editor submission instead of blocking saves.
-- UE 5.1 source invokes pre-submit validation; actual submission rejection remains unverified.
+- UE 5.1 source invokes pre-submit validation. UE 5.5.4 does so only for changelists, so a commit with Git is not rejected;
+  this does not meet FR-009. Perforce remains unverified.
 - Documentation labeled 5.9 lists Python 3.11.8. UE 5.5.4 has the same version.
 
 The requirements record a successful configuration example read and `doctor` check
@@ -380,6 +381,6 @@ Record TC-101–TC-112 results and verified versions in `docs/ue-check.md`.
 
 ## Open questions to settle on a real engine
 
-Confirm save notifications with an asset saved by hand, and editor submission rejection.
+Decide how projects with Git reject errors found after creation, and confirm editor submission rejection with Perforce.
 Confirm UE 5.4, versions after 5.5, Windows, and production assets with textures and several LODs.
 If the Python pipeline cannot block creation, stop implementation and reconsider the blocking method.

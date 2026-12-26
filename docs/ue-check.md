@@ -15,7 +15,7 @@ not through the import dialog. The test files are cubes and a sphere made for th
 
 ## Results
 
-9 of 12 passed, 2 passed in part, and 1 was not tried.
+10 of 12 passed, 1 passed in part, and 1 failed with Git.
 
 | Test | What must happen | Result | What was seen |
 | --- | --- | --- | --- |
@@ -23,11 +23,11 @@ not through the import dialog. The test files are cubes and a sphere made for th
 | TC-102 | A good FBX file is imported as usual | Passed | A static and a skeletal mesh got the same assets as without the tool, except for the names |
 | TC-103 | A reimport with an error does not change the asset | Passed | The mesh kept 1 material slot when its file changed to 5, also with `reimport_asset` |
 | TC-104 | A PNG file that is too large creates no texture | Passed | 8,192 px with a limit of 4,096 px. The editor showed its own notification of a failed import |
-| TC-105 | Errors found after creation are reported on save | In part | The validator is registered, and validating for a save fails for a mesh of 0.1 cm. Nobody saved such an asset by hand |
-| TC-106 | The editor refuses to submit | Not tried | Needs a project with revision control |
+| TC-105 | Errors found after creation are reported on save | Passed | A mesh of 0.1 cm was saved by hand. The message log opened with the reason in Japanese, and the asset was saved |
+| TC-106 | The editor refuses to submit | Failed with Git | *Submit Content* committed the same mesh and never called Data Validation. Called for a submission from Python, the check does fail. Perforce was not tried |
 | TC-107 | Imports without Interchange reach the check after creation | Passed | The legacy FBX importer created the asset, and its errors were reported |
 | TC-108 | The shared reader and the core run in the engine's Python | Passed | `diagnose()` returned true |
-| TC-109 | The notification and the message log are in Japanese | In part | The Output Log is. The tool has no notification or message log of its own |
+| TC-109 | The notification and the message log are in Japanese | In part | The Output Log is, and so is the message log on save. A stopped import has no message of this tool in the message log |
 | TC-110 | Sizes and triangles are right | Passed | The values equal those that the engine records for its Content Browser: 100 cm and 12 triangles for a cube of 1 m, and 119,400 for the sphere, before and after creation. Nanite was on, and its reduced mesh of 256 triangles was not counted |
 | TC-111 | Switching the tool off restores imports; it adds at most 200 ms for each file | Passed | All files were imported with the switch. The good FBX file took 43 ms with the tool and 31 ms without it |
 | TC-112 | Assigned names keep the references | Passed | `crate.fbx` became `SM_crate`, which used the new `M_crate_mat0` |
@@ -40,5 +40,10 @@ the other tests.
 - UE 5.5.4 has no switch `Interchange.FeatureFlags.Import.GLTF`, so the self-diagnosis could never succeed. Fixed.
 - A commandlet has no `StaticMeshEditorSubsystem` until the module `StaticMeshEditor` is loaded. Fixed.
 - An editor that the launcher starts on a Mac has no `LANG`, so its messages were in English. Fixed.
+- With Git, the editor has no changelists, and it validates only changelists before a submission. Errors found after
+  creation therefore do not stop a commit. Not fixed.
+- The engine's own command `-run=DataValidation` validates before it loads the Python part of any plugin. It ends with
+  success although assets have errors, so it is no gate for this tool. A Python script that starts the same validation
+  with `-run=pythonscript` ended with 1 for the mesh of 0.1 cm and with 0 for a good one.
 - The project settings are saved only for the current user until *Set as Default* is clicked.
 - UE 5.5.4 has 11 pipeline lists, because some file formats have their own. Each one needs the pipeline of this tool.
