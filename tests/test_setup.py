@@ -325,10 +325,26 @@ def test_a_later_change_is_not_overwritten(game: Game) -> None:
             game.module.personal = BASE
 
     game.before = edit
-    code, _, err = game("--write")
+    code, out, err = game("--write")
     assert code == 6
     assert "was not restored" in err
+    assert "is as before" not in out
+    assert "was created and stays" in out
     assert game.ini.read_bytes() == b"[New]\n"
+
+
+def test_the_file_comes_back_even_if_nothing_can_be_shown(
+    game: Game, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(number: int) -> None:
+        if number == 2:
+            game.module.personal = BASE
+            monkeypatch.setattr(cli, "printable", lambda *_: 1 / 0)
+
+    game.before = fail
+    with pytest.raises(ZeroDivisionError):
+        game("--write")
+    assert game.ini.read_bytes() == START
 
 
 def test_unreadable_values_after_the_change(game: Game) -> None:

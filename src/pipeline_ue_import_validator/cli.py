@@ -301,12 +301,13 @@ def _set_up(arguments: argparse.Namespace) -> ExitCode:
         problems = check_result(ask(False), remove=remove)
     finally:
         if problems != []:
-            show(*(problems or []))
-            if written:
-                restore(project, plan)
-                show("restored")
-            if plan.creates_asset:
-                show("kept")
+            ending = ["kept"] if plan.creates_asset else []
+            try:  # first the file, because the output can fail as well
+                if written:
+                    restore(project, plan)
+                    ending.insert(0, "restored")
+            finally:
+                show(*(problems or []), *ending)
     if problems:
         return ExitCode.NOT_CHECKED
     show("done", *(["unused"] if remove and state.asset == "ready" else []))
