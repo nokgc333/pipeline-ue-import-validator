@@ -29,7 +29,7 @@ def _identify(asset: Any) -> tuple[Configuration, AssetFacts] | None:
     return (configuration, facts) if is_checked(facts, configuration) else None
 
 
-def _judge(asset: Any) -> tuple[Configuration, AssetFacts, Verdict] | None:
+def judge(asset: Any) -> tuple[Configuration, AssetFacts, Verdict] | None:
     """Measure and judge an asset now, or return None when no rule applies to it."""
     identified = _identify(asset)
     if identified is None:
@@ -48,7 +48,7 @@ def on_asset_post_import(_factory: Any, asset: Any) -> None:
         return
     language = message_language()
     try:
-        judged = _judge(asset)
+        judged = judge(asset)
         if judged is None:
             return
         configuration, facts, verdict = judged
@@ -76,7 +76,7 @@ class ImportedAssetValidator(unreal.EditorValidatorBase):
     def k2_validate_loaded_asset(self, asset: Any) -> Any:
         language = message_language()
         try:
-            judged = _judge(asset)
+            judged = judge(asset)
         except Exception as error:
             log_problem(error, language)
             self.asset_fails(asset, problem_line(error, language))

@@ -116,7 +116,7 @@ def test_violations_are_reported_and_fail_validation(
 ) -> None:
     log = imported(asset)
     name = asset.path.rpartition("/")[2]
-    assert log[0] == ("log_error", f"Imported, but it cannot be submitted like this: {name}")
+    assert log[0] == ("log_error", f"Imported with errors. Do not submit it like this: {name}")
     assert [(level, line.split(": ")[0]) for level, line in log[1:]] == [
         ("log_error", f"ERROR {rule} {name}")
     ]
@@ -239,7 +239,7 @@ def test_problems_with_the_check_fail_validation(
     with monkeypatch.context() as patch:
         patch.setattr(fake.StaticMesh, "get_num_lods", broken)
         log = imported(static_mesh())
-        assert "cannot be submitted" in log[0][1] and "internal error" in log[1][1]
+        assert "Do not submit" in log[0][1] and "internal error" in log[1][1]
         assert "Traceback" in log[2][1]
         result, messages = validate(static_mesh())
         assert result is INVALID and "internal error" in messages[0][1]

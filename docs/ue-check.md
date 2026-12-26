@@ -15,7 +15,7 @@ not through the import dialog. The test files are cubes and a sphere made for th
 
 ## Results
 
-10 of 12 passed, 1 passed in part, and 1 failed with Git.
+11 of 12 passed, 1 of them only with a Git hook, and 1 passed in part.
 
 | Test | What must happen | Result | What was seen |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ not through the import dialog. The test files are cubes and a sphere made for th
 | TC-103 | A reimport with an error does not change the asset | Passed | The mesh kept 1 material slot when its file changed to 5, also with `reimport_asset` |
 | TC-104 | A PNG file that is too large creates no texture | Passed | 8,192 px with a limit of 4,096 px. The editor showed its own notification of a failed import |
 | TC-105 | Errors found after creation are reported on save | Passed | A mesh of 0.1 cm was saved by hand. The message log opened with the reason in Japanese, and the asset was saved |
-| TC-106 | The editor refuses to submit | Failed with Git | *Submit Content* committed the same mesh and never called Data Validation. Called for a submission from Python, the check does fail. Perforce was not tried |
+| TC-106 | The editor refuses to submit | Passed with a Git hook | *Submit Content* committed the same mesh, because the editor never called Data Validation. With [examples/pre-commit](../examples/pre-commit) the same submission created no commit. Perforce was not tried |
 | TC-107 | Imports without Interchange reach the check after creation | Passed | The legacy FBX importer created the asset, and its errors were reported |
 | TC-108 | The shared reader and the core run in the engine's Python | Passed | `diagnose()` returned true |
 | TC-109 | The notification and the message log are in Japanese | In part | The Output Log is, and so is the message log on save. A stopped import has no message of this tool in the message log |
@@ -41,8 +41,9 @@ the other tests.
 - A commandlet has no `StaticMeshEditorSubsystem` until the module `StaticMeshEditor` is loaded. Fixed.
 - An editor that the launcher starts on a Mac has no `LANG`, so its messages were in English. Fixed.
 - The editor did not validate the submission with Git. Its check before a submission takes a changelist of the revision
-  control, and with Git the editor showed none. Errors found after creation therefore do not stop a commit. Not fixed:
-  the message "it cannot be submitted like this" is wrong for such a project.
+  control, and with Git the editor showed none. Errors found after creation therefore did not stop a commit. The new
+  command `check-assets` stops it in a Git hook: after 11 seconds in a terminal, also while the editor was open, and
+  after 70 seconds for a submission from the editor, which showed no reason.
 - The engine's own command `-run=DataValidation` validates before it loads the Python part of any plugin. It ends with
   success although assets have errors, so it is no gate for this tool. A Python script that starts the same validation
   with `-run=pythonscript` ended with 1 for the mesh of 0.1 cm and with 0 for a good one.

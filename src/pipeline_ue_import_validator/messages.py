@@ -186,8 +186,12 @@ _NOTICES: dict[str, dict[Language, str]] = {
         "ja": "取り込みを止められませんでした。できたアセットを提出しないでください: {detail}",
     },
     "imported": {
-        "en": "Imported, but it cannot be submitted like this: {detail}",
-        "ja": "取り込みましたが、このままでは提出できません: {detail}",
+        "en": "Imported with errors. Do not submit it like this: {detail}",
+        "ja": "取り込みましたが、エラーがあります。このまま提出しないでください: {detail}",
+    },
+    "not loaded": {
+        "en": "ERROR The engine cannot load this saved asset: {detail}",
+        "ja": "ERROR 保存されたアセットをエンジンが読み込めません: {detail}",
     },
     "internal": {
         "en": "ERROR internal error: {detail}",

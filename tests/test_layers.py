@@ -101,6 +101,7 @@ ENGINE_CALLS = {
     "ufunction",
 }
 PYTHON_CALLS = {"compile", "format_exception", "normcase", "normpath", "now", "python_version"}
+PYTHON_CALLS |= {"dumps", "loads", "read_text", "write_text"}  # the request and its answer
 PYTHON_CALLS |= {name for kind in (str, list, dict, re.Pattern, re.Match) for name in dir(kind)}
 CHANGING = re.compile(r"(set|add|remove|delete|rename|save|move|duplicate|replace|check_?out)_\w+")
 

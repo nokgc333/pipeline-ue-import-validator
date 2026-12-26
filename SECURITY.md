@@ -29,7 +29,8 @@ The part that runs inside Unreal Engine has been tried in UE 5.5.4 only.
 
 The tool has no network access and handles no credentials. It reads the project settings, which can contain the names of
 approvers, and the first bytes of PNG and TGA files. The only files it writes or deletes are its own reports, below
-`Saved/PipelineReports/ue-import-validator/` of the project. In the editor it also disables the assets of a stopped
+`Saved/PipelineReports/ue-import-validator/` of the project. The command `check-assets` starts Git
+and the engine program that the caller names, without a shell. In the editor it also disables the assets of a stopped
 import before they are created, and names new assets if `new_asset = "assign"`.
 
 Reports are in scope when they show that:

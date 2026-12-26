@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stop a commit while a staged Unreal Engine asset has errors.
+# Copy this file to .git/hooks/pre-commit, make it executable, and set the three paths.
+# The editor also runs it for "Submit Content" with Git, but without the PATH of a terminal.
+
+TOOL="$HOME/.local/bin/pipeline-ue-import-validator"
+PROJECT="."
+EDITOR_CMD="/Users/Shared/Epic Games/UE_5.5/Engine/Binaries/Mac/UnrealEditor-Cmd"
+
+exec "$TOOL" check-assets --staged --project "$PROJECT" --editor "$EDITOR_CMD"

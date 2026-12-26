@@ -17,6 +17,7 @@ from pipeline_init.errors import PipelineInitError
 
 from .core.model import AssetKind, Severity
 
+DISABLE_VARIABLE = "PIPELINE_UE_IMPORT_VALIDATOR_DISABLE"
 LimitValues = Mapping[AssetKind, Mapping[str, int | float | bool]]
 _COUNTS = {
     "max_triangles",

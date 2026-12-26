@@ -12,8 +12,8 @@ Checks one asset at the moment it is imported into Unreal Engine, stops the impo
 ## Status
 
 0.3.0 is a beta release. The checks, settings, messages and the command line work without Unreal Engine.
-The part that runs inside the editor stops imports in UE 5.5.4. **It does not stop a submission from the
-editor with Git**; Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
+The part that runs inside the editor stops imports in UE 5.5.4. With Git, a hook must
+stop submissions, see [Before a commit](#before-a-commit). Perforce, UE 5.4, later versions and Windows have not been tried. Release 0.3.0 does not have the fixes that this trial led to.
 The [design document](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/docs/design.md) lists what was only read in engine source or documentation.
 
 ## Try it without Unreal Engine
@@ -59,8 +59,8 @@ It works only with the plugin, and only after you make its pipeline the last one
   without this step.
 - **After creation:** the size, LODs and collision of a mesh are known only now, so these errors do not stop the import.
   They are reported, and nothing is deleted. Data Validation repeats the checks on save, and reports remaining errors.
-  With Git, the editor does not run it before a commit, so such an asset can still be submitted. The engine's command
-  `-run=DataValidation` does not load this check either and reports success.
+  With Git, the editor does not run it before a commit, so such an asset can still be submitted without
+  the hook below. The engine's command `-run=DataValidation` does not load this check either and reports success.
 - **Names:** with `new_asset = "assign"`, a new asset gets its correct name: `tree_model_v003.fbx` becomes `SM_tree`.
   If another asset has that name, the import stops, unless it may be a reimport. Existing assets are never renamed.
 - **Self-diagnosis:** `diagnose()` lists what is missing in the project for the checks to work.
@@ -101,6 +101,23 @@ To turn the checks off, start the editor with the environment variable `PIPELINE
 To remove the plugin, first remove the asset from every stack. In the source of UE 5.1, an import can crash the editor
 if a stack still names a pipeline that no longer loads.
 
+### Before a commit
+
+This command starts the engine without a window, checks the asset files that are staged, and fails if one has an error:
+
+```sh
+pipeline-ue-import-validator check-assets --staged --project PATH --editor PATH/TO/UnrealEditor-Cmd
+```
+
+It needs the plugin in the project, and it is not part of release 0.3.0. To run it before each commit, copy
+[examples/pre-commit](https://github.com/nokgc333/pipeline-ue-import-validator/blob/main/examples/pre-commit) to `.git/hooks/` and set its paths. For CI, name the files instead of `--staged`.
+
+- An asset that cannot be checked also stops the commit, for example when the engine does not start.
+- In UE 5.5.4 on a Mac, it took 11 seconds from a terminal. The hook also stopped *Submit Content* in the editor, but
+  that took 70 seconds, and the editor did not show why. The reason is in the newest file below
+  `Saved/PipelineReports/ue-import-validator/`.
+- Git skips every hook with `--no-verify`, so check again in CI if that matters.
+
 ## Settings
 
 Create the project with [pipeline-init](https://github.com/nokgc333/pipeline-init) and its `--dcc unreal` option.
@@ -130,10 +147,11 @@ meshes their own limit.
 | Command | Purpose |
 |---------|---------|
 | `pipeline-ue-import-validator config [PATH]` | Show the settings that apply |
+| `pipeline-ue-import-validator check-assets (--staged \| FILE...) --editor PATH [--project PATH] [--timeout SECONDS]` | Check saved assets with Unreal Engine |
 | `pipeline-ue-import-validator check-facts FILE [--project PATH]` | Judge the assets described in a JSON file |
 
-Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 5 internal error.
-Warnings, undecided rules and assets that were not checked are shown but exit with 0.
+Exit codes: 0 no error, 1 at least one asset is blocked, 2 usage error, 3 configuration error, 4 an asset could not
+be checked by `check-assets`, 5 internal error. Warnings, undecided rules and assets that were not checked are shown but exit with 0.
 
 ## Planned
 
