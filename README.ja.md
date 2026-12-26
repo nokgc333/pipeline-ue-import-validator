@@ -78,7 +78,7 @@ UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した�
 
 1. [最新のリリース](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest)から `PipelineUeImportValidator-X.Y.Z.zip` を取得する。必要なものが全て入っている。
 2. Unrealのプロジェクトの `Plugins` フォルダに展開する。
-3. `uv tool install pipeline-ue-import-validator` で、プラグインと同じ版のコマンドを入れる。
+3. `uv tool install pipeline-ue-import-validator==X.Y.Z` で、プラグインと同じ版のコマンドを入れる。
    下の「設定」を `pipeline.toml` に書き、エディターを閉じてから、次を実行する。
 
    ```sh
@@ -96,7 +96,7 @@ UE 5.4以上が要る。`setup` コマンドは、Mac上のUE 5.5.4で試した�
 
 #### 手で設定する場合
 
-上の3の代わりに、次を行う。
+上の3のコマンドの代わりに、次を行う。`pipeline.toml` の設定は、この場合も要る。
 
 1. エディターを起動する。コンテンツブラウザの「追加」から「交換 > 交換Pythonパイプライン」（英語では *Interchange Python Pipeline*）を選ぶ。
    クラスに `ImportValidatorPipeline` を選び、できたアセットを保存する。

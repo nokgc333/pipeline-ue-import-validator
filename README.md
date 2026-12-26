@@ -81,7 +81,7 @@ that no setting can solve.
 1. Download `PipelineUeImportValidator-X.Y.Z.zip` from the [latest release](https://github.com/nokgc333/pipeline-ue-import-validator/releases/latest).
    It contains everything the plugin needs.
 2. Unpack it into the `Plugins` folder of the Unreal project.
-3. Install the command in the same version as the plugin with `uv tool install pipeline-ue-import-validator`. Add the
+3. Install the command in the version of the plugin with `uv tool install pipeline-ue-import-validator==X.Y.Z`. Add the
    settings below to `pipeline.toml`, close the editor, and run:
 
    ```sh
@@ -99,7 +99,7 @@ changes of the engine to these lists have no effect. The same is true after the 
 
 #### By hand
 
-These steps replace step 3.
+These steps replace the command in step 3. The settings in `pipeline.toml` are still needed.
 
 1. Start the editor. In the Content Browser, create an *Interchange Python Pipeline* asset from the Interchange group,
    choose `ImportValidatorPipeline` as its class, and save it.
