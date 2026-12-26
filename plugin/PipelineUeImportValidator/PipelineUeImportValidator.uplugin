@@ -11,7 +11,7 @@
   "SupportURL": "https://github.com/nokgc333/pipeline-ue-import-validator/issues",
   "EnabledByDefault": true,
   "CanContainContent": true,
-  "IsBetaVersion": true,
+  "IsBetaVersion": false,
   "Plugins": [
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "Interchange", "Enabled": true, "TargetAllowList": ["Editor"] },

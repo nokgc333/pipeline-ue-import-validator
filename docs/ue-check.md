@@ -8,7 +8,7 @@ The tests of this repository use a fake engine. This page records what was tried
 | System | macOS 26.3, Apple M2. The editor was in Japanese |
 | Date | 2026-12-26 |
 | Settings | [examples/pipeline.toml](../examples/pipeline.toml) in an empty project |
-| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains. `setup` and the props below are from 0.5.0 |
+| Tool | 0.4.0, or 0.3.0 with the fixes that 0.4.0 contains. `setup` and the props below are from 0.5.0. The last section is 1.0.0 |
 
 No other engine version and no other system has been tried. Most imports ran through Python (`AssetImportTask`),
 not through the import dialog. The files of the 12 tests are cubes and a sphere. The props below are closer to
@@ -74,7 +74,7 @@ which was stopped.
 ## Differences from what was expected
 
 - The import dialog runs the pipelines for a preview when it opens, before the folder of the import is known. The tool
-  took that for an import and logged an internal error, although the import itself worked afterwards. Fixed after 0.5.0.
+  took that for an import and logged an internal error, although the import itself worked afterwards. Fixed in 1.0.0.
 - With the default import settings, UE turns Nanite on and creates a collision itself. The checks of LODs and collision
   then find nothing, because Nanite meshes are exempt and the collision is there.
 - No Python function was found that tells the size of a texture that comes with an FBX or glTF file before it is
@@ -95,3 +95,16 @@ which was stopped.
   names in the module `unreal` found only dialogs, the progress of editor utility tasks, and notifications of phones.
 - The project settings are saved only for the current user until *Set as Default* is clicked.
 - UE 5.5.4 has 11 pipeline lists, because some file formats have their own. Each one needs the pipeline of this tool.
+
+## Release 1.0.0
+
+The plugin and the command line that were built for this release were tried again in UE 5.5.4 on the same day:
+
+- in a project of 0.5.0, only the plugin was replaced. The thirteen props gave the same assets, names and stopped files;
+- `setup --write` in a new project, three reimports with an error or fewer LODs, and `setup --remove --write`;
+- a PNG file of 8,192 px was stopped, and the environment variable switched the checks off;
+- the Git hook refused a commit with a mesh of 90 m and accepted one without errors;
+- through the import dialog, a file with an error was stopped with one message, and a good one was imported with its
+  new names. The dialog itself logged no error.
+
+The other tests of the table above were not repeated.
